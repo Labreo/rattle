@@ -108,5 +108,8 @@ class ReadingStore:
     def record(self, r: Reading) -> None:
         self._readings[r.reading_id] = r
 
+    def readings(self, conversation_id: str) -> list[Reading]:
+        return [r for r in self._readings.values() if r.conversation_id == conversation_id]
+
     def get(self, reading_id: str) -> Reading | None:
         return self._readings.get(reading_id)
