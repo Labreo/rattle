@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rattle</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #1f2328; }
+  h1 { margin: 0 0 4px; } .sub { color: #59636e; margin: 0 0 20px; }
+  form { display: flex; gap: 8px; } input[type=text] { flex: 1; font: inherit; padding: 10px; border: 1px solid #d1d9e0; border-radius: 8px; }
+  button { font: inherit; padding: 10px 14px; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
+  button.secondary { background: #eef1f4; color: #1f2328; }
+  .bar { display: flex; gap: 12px; align-items: center; margin: 12px 0; font-size: 14px; color: #59636e; flex-wrap: wrap; }
+  .turn { border-top: 1px solid #d1d9e0; padding: 16px 0; }
+  .q { font-weight: 600; } .answer { margin: 6px 0 10px; }
+  .chip { display: inline-block; margin: 3px 6px 3px 0; padding: 4px 10px; border-radius: 999px; font-size: 14px; text-decoration: none; }
+  .kept { background: #dafbe1; color: #116329; } .aliased { background: #fff8c5; color: #7d4e00; }
+  .removed { background: #f6f8fa; color: #8c959f; text-decoration: line-through; }
+  .warn { background: #fff8c5; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+  .meta { font-size: 13px; color: #59636e; }
+</style>
+</head>
+<body>
+<h1>Rattle</h1>
+<p class="sub">Answers about a machine, only from what the phone on it just measured.</p>
+<form id="ask">
+  <input id="question" type="text" placeholder="Is the washing machine still spinning?" autocomplete="off" required>
+  <button>Ask</button>
+</form>
+<div class="bar">
+  <label><input type="radio" name="mode" value="v2" checked> v2 (checked)</label>
+  <label><input type="radio" name="mode" value="v1"> v1 (naive)</label>
+  <span>Conversation <code id="conv"></code></span>
+  <button type="button" class="secondary" id="new">New conversation</button>
+  <span id="phone"></span>
+</div>
+<div id="turns"></div>
+<script src="/web/ui.js"></script>
+</body>
+</html>

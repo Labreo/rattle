@@ -81,7 +81,15 @@ class Agent:
         sentry_sdk.ai.set_conversation_id(conversation_id)
         system = prompts.SYSTEM_V2 if self.mode == "v2" else prompts.SYSTEM_V1
         history = self._history.setdefault(conversation_id, [{"role": "system", "content": system}])
+        mark = len(history)
         history.append({"role": "user", "content": question})
+        try:
+            return await self._ask(question, conversation_id, history)
+        except Exception:
+            del history[mark:]  # a failed turn must not leave a dangling user message
+            raise
+
+    async def _ask(self, question: str, conversation_id: str, history: list[dict]) -> AgentResult:
         started = time.perf_counter()
         tokens_in = tokens_out = tool_errors = 0
         raw: str | None = None

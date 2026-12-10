@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rattle phone</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0; padding: 16px; background: #111; color: #eee; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  button { font: inherit; padding: 14px 18px; margin: 6px 0; width: 100%; border: 0; border-radius: 10px; background: #2d6cdf; color: #fff; }
+  button:disabled { background: #444; color: #999; }
+  .row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #222; }
+  .bad { color: #ff7b72; } .ok { color: #7ee787; }
+  #consent { background: #1c1c1c; padding: 12px; border-radius: 10px; margin: 12px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Rattle phone</h1>
+<button id="start">Start sensors</button>
+<button id="place" disabled>Place phone (set reference)</button>
+<div id="consent">
+  <p><strong>Microphone:</strong> the page computes the 3 loudest frequencies and the overall level on this phone,
+  twice a second, and sends only those numbers to the laptop. No audio is recorded or sent.</p>
+  <button id="mic" disabled>Start microphone</button>
+</div>
+<div class="row"><span>Connection</span><span id="conn" class="bad">offline</span></div>
+<div class="row"><span>Motion samples/s</span><span id="rate">-</span></div>
+<div class="row"><span>Placed</span><span id="placed">no</span></div>
+<div class="row"><span>Drift from placement</span><span id="drift">-</span></div>
+<div class="row"><span>Sound peaks (Hz)</span><span id="peaks">-</span></div>
+<div class="row"><span>Sound level (dBFS)</span><span id="level">-</span></div>
+<div class="row"><span>Screen kept awake</span><span id="wake">no</span></div>
+<script src="/web/phone.js"></script>
+</body>
+</html>

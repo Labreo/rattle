@@ -151,3 +151,16 @@ async def test_conversation_id_set(store, tmp_path, spans):
     await make_agent(store, FakeClient([UNCITED]), "v2", tmp_path).ask("Is the fan on?", "conv-42")
     captured = spans()
     assert captured and all(s.get("gen_ai.conversation.id") == "conv-42" for s in captured)
+
+
+async def test_failed_model_call_rolls_back_history(store, tmp_path):
+    def boom(_m):
+        raise RuntimeError("model down")
+
+    client = FakeClient([boom, UNCITED])
+    agent = make_agent(store, client, "v2", tmp_path)
+    with pytest.raises(RuntimeError):
+        await agent.ask("First?", "c1")
+    await agent.ask("Second?", "c1")
+    contents = [m.get("content") for m in client.calls[-1]]
+    assert "First?" not in contents and "Second?" in contents
