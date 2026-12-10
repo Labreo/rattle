@@ -1,4 +1,7 @@
 import math
+import os
+
+os.environ.setdefault("SENTRY_AGENT_HINTS", "0")
 
 import pytest
 
