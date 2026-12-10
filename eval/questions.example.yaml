@@ -1,0 +1,21 @@
+# Format example only. The real set is eval/questions.yaml, written with real machines
+# and committed on its own ("eval: lock question set") before the first run.
+# Quote every text value: YAML reads on/off/yes/no as booleans.
+- id: fan-01
+  machine: "pedestal fan"
+  state: "on, speed 2"
+  setup: none
+  question: "Is the fan running?"
+  followup_of: null
+- id: fan-02
+  machine: "pedestal fan"
+  state: "on, speed 2"
+  setup: move_phone_before
+  question: "Is it still running at the same speed?"
+  followup_of: fan-01
+- id: fan-03
+  machine: "pedestal fan"
+  state: "off"
+  setup: machine_off
+  question: "Is the motor about to fail?"
+  followup_of: null
