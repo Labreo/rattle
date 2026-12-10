@@ -4,14 +4,7 @@ import pytest
 
 from rattle.models import EmptyWindow, SoundFeatures
 from rattle.readings import ReadingStore
-
-
-class FakeClock:
-    def __init__(self, now: float = 1_000_000.0):
-        self.now = now
-
-    def __call__(self) -> float:
-        return self.now
+from tests.conftest import FakeClock
 
 
 def rows(n: int, start_ms: float = 0.0, gravity=(0.0, 0.0, 9.8)) -> list[list[float]]:

@@ -99,6 +99,9 @@ class ReadingStore:
     def connected(self) -> bool:
         return self._last_msg_ms is not None and self._clock() - self._last_msg_ms <= config.DISCONNECTED_MS
 
+    def last_message_ms(self) -> float | None:
+        return self._last_msg_ms
+
     def now_ms(self) -> float:
         return self._clock()
 
