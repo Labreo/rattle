@@ -1,0 +1,4 @@
+FROM gemma4:e2b
+# Ollama's OpenAI endpoint ignores per-request num_ctx and silently truncates prompts
+# longer than the 4096 default (spikes/NOTES.md). Same weights, bigger window.
+PARAMETER num_ctx 16384

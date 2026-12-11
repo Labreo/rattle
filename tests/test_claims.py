@@ -6,7 +6,7 @@ from rattle.claims import Answer, Claim, check, parse_answer
 from rattle.models import Reading
 
 VIB = {
-    "rate_hz": 60.0,
+    "sample_rate_hz": 60.0,
     "nyquist_hz": 30.0,
     "peaks_hz": [[12.0, 5.0], [24.0, 1.0], [10.0, 0.5]],
     "rms": [0.01, 0.02, 0.21],
@@ -140,6 +140,12 @@ def test_true_claims_are_kept(store, text):
 def test_number_must_match_the_field_it_names(store, text):
     put(store)
     assert verdict(store, text).reason == "number_mismatch"
+
+
+def test_vibration_rate_is_not_the_sample_rate(store):
+    # Live run: the model called the 60 Hz sample rate the "vibration rate".
+    put(store)
+    assert verdict(store, "Vibration rate was 60 Hz").reason == "above_nyquist"
 
 
 def test_percent_matches_ratio(store):

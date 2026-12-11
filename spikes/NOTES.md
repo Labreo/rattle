@@ -1,0 +1,61 @@
+# Hour-1 checks (Task 1)
+
+Machine: MacBook Air M3, 8 GB. Ollama 0.34.1. Run on 2026-12-11.
+
+## Step 1: phone sample rate
+
+**Status: waiting for Kanak's Pixel.** `spikes/rate.html` is ready. Serve it with
+`python3 -m http.server 8000` from `spikes/` and open it on the phone. Expected about 60 Hz.
+
+## Step 2: Gemma tool calls: GO (after two fixes)
+
+`uv run python -m spikes.gemma_tools --model M --prompt bare|real --think on|off`, 10 questions, first reply only.
+
+| Model | Prompt | Thinking | Valid tool calls | Median latency |
+|---|---|---|---|---|
+| gemma4:e2b | bare (plan's dummy tool, `seconds` required) | on | 4/10 | 17.6 s |
+| gemma4:e2b | bare | off | 4/10 | 2.1 s |
+| gemma4:e2b | real v2 (old wording) | on | 8/10 | 17.7 s |
+| gemma4:e2b | real v2 (old wording) | off | 2/10 | 1.7 s |
+| rattle-gemma4-e2b | real v2 (final wording) | off | **10/10** | **0.9 s** |
+| rattle-gemma4-e2b | real v1 (final wording) | off | 8/10 | 2.1 s |
+
+Findings:
+
+1. **Thinking is on by default** in gemma4 and costs about 16 s a call on this Mac. `reasoning_effort="none"` turns it off (`config.REASONING_EFFORT`).
+2. **"Reply with only a JSON object" made the model skip its tools.** It answered at once with JSON saying it needed to measure. The format is now stated as the *final* reply ("When you have finished any tool calls…"), and v2 rule 1 says the first reply is a tool call. v1 does not get that rule.
+3. **Ollama ignores `tool_choice="required"`** on its OpenAI endpoint, so the prompt has to do it.
+4. **Silent truncation.** Ollama's OpenAI endpoint loads a 4096-token window and ignores a per-request `num_ctx`. A longer prompt is cut and the model answers from almost nothing. Test: a 13,944-char tool result reported `prompt_tokens=4` and an off-topic answer. With `ollama/Modelfile` (same weights, `num_ctx 16384`, created as `rattle-gemma4-e2b`) the same prompt was 13,957 tokens and answered correctly, but took 72 s. Digits cost about one token each.
+5. The agent now refuses a prompt whose estimate exceeds the window (`ContextOverflow`, `error.type=context_overflow` on the `invoke_agent` span) instead of letting Ollama truncate it.
+
+Memory: system free memory 14% to 19% with the model loaded. No swapping seen.
+
+## Step 3: Sentry OpenAI integration against Ollama: GO (offline check)
+
+**Status: checked with a local capture transport. The Sentry UI check waits for the DSN.**
+`uv run python -m spikes.sentry_openai` (no `SENTRY_DSN`).
+
+The `chat gemma4:e2b` span (`gen_ai.chat`) has `gen_ai.request.model`, `gen_ai.response.model`,
+`gen_ai.usage.input_tokens` / `output_tokens` / `total_tokens`, request messages and response text.
+So `MANUAL_CHAT_SPANS` stays `False`.
+
+Post material:
+
+- `gen_ai.provider.name` is `openai` although the server is Ollama.
+- The stdlib integration recorded a `subprocess` span named `file -b /Users/<name>/…/python3.12`
+  (the OpenAI SDK probing the platform). That leaks the macOS user name. Now dropped by `ignore_spans`.
+- Silent truncation (finding 4) would show in a trace as `gen_ai.usage.input_tokens` far below the message size.
+
+## Live end-to-end run (replay of a synthetic 12 Hz fan)
+
+Five questions per mode, one conversation each, final prompts and model.
+
+- **v2:** every numeric claim grounded (11.91 Hz peak, RMS 0.2126, −38.0 dBFS). 3 to 13 s a turn, 2.2k to 3.4k prompt tokens.
+- **v1:** given raw samples, it reported gravity values (9.5 to 10.1 m/s²) as a "vibration frequency". 8k to 15k prompt tokens and up to 36 s a turn. That claim was removed as `stale`: the turn outlasted `FRESH_MS` (20 s), so the slow raw-sample path itself ages readings past the freshness limit.
+- Before the fixes, v2 called the 59.9 Hz *sample* rate the "vibration rate". The tool result now says `sample_rate_hz` and leads with `top_peak_hz`. The checker treats only "sample/sampling" as sample-rate context, so "vibration rate 60 Hz" is removed as above Nyquist.
+
+Open for Task 9 (tune before locking `eval/questions.yaml`):
+
+- v2 says "I cannot tell if the fan is running" even with a clear 11.9 Hz peak. Rule 5 ("do not diagnose") may make it too cautious.
+- The model cites `phone_status` as a reading_id. Status has no reading, so those claims are `no_evidence`.
+- A long v1 conversation will hit `ContextOverflow` within a few turns at 16k.

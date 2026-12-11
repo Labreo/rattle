@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rattle rate check</title>
+<style>
+  body { font: 18px system-ui, sans-serif; margin: 24px; }
+  button { font-size: 20px; padding: 12px 20px; }
+  td { padding: 4px 12px 4px 0; }
+</style>
+</head>
+<body>
+<h1>Motion sample rate</h1>
+<p>Put the phone flat, tap Start, leave it still for 30 seconds.</p>
+<button id="start">Start</button>
+<p id="state">idle</p>
+<table>
+  <tr><td>Samples</td><td id="n">-</td></tr>
+  <tr><td>Median event.interval (ms)</td><td id="iv">-</td></tr>
+  <tr><td>p95 event.interval (ms)</td><td id="iv95">-</td></tr>
+  <tr><td>Median gap, event.timeStamp (ms)</td><td id="gap">-</td></tr>
+  <tr><td>p95 gap, event.timeStamp (ms)</td><td id="gap95">-</td></tr>
+  <tr><td>Rate from median gap (Hz)</td><td id="hz">-</td></tr>
+</table>
+<script>
+const $ = (id) => document.getElementById(id);
+const pct = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN; };
+let intervals = [], stamps = [];
+function onMotion(e) {
+  if (e.interval) intervals.push(e.interval);
+  stamps.push(e.timeStamp);
+}
+function show() {
+  const gaps = stamps.slice(1).map((t, i) => t - stamps[i]).filter((g) => g > 0);
+  const g50 = pct(gaps, 0.5);
+  $("n").textContent = stamps.length;
+  $("iv").textContent = pct(intervals, 0.5).toFixed(2);
+  $("iv95").textContent = pct(intervals, 0.95).toFixed(2);
+  $("gap").textContent = g50.toFixed(2);
+  $("gap95").textContent = pct(gaps, 0.95).toFixed(2);
+  $("hz").textContent = (1000 / g50).toFixed(1);
+}
+$("start").onclick = async () => {
+  if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) await DeviceMotionEvent.requestPermission();
+  intervals = []; stamps = [];
+  window.addEventListener("devicemotion", onMotion);
+  $("state").textContent = "measuring…";
+  const timer = setInterval(show, 1000);
+  setTimeout(() => { window.removeEventListener("devicemotion", onMotion); clearInterval(timer); show(); $("state").textContent = "done (30 s)"; }, 30000);
+};
+</script>
+</body>
+</html>

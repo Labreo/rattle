@@ -14,7 +14,11 @@ from rattle import config
 _PRIVATE_ATTRS = ("process.command_args", "user.ip_address", "client.address", "user_agent.", "http.request.header.")
 # Page loads, static files and the 1 Hz status polls would bury the agent traces.
 # The span name at creation is the full URL, so match the path attribute instead.
-_IGNORED_SPANS = [{"attributes": {"url.path": re.compile(r"/(status|phone|web/.*)?")}}]
+_IGNORED_SPANS = [
+    {"attributes": {"url.path": re.compile(r"/(status|phone|web/.*)?")}},
+    # The OpenAI SDK shells out (`file -b <python path>`); those span names hold the home path.
+    {"attributes": {"sentry.op": re.compile(r"subprocess(\..*)?")}},
+]
 
 
 def _scrub_span(span: dict, _hint) -> dict:

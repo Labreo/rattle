@@ -14,7 +14,18 @@ async def test_v2_returns_features_not_samples(store, tmp_path):
     r = await make(store, "v2", tmp_path).run("read_vibration", {"seconds": 3}, "r1", "c1")
     assert "samples" not in r
     assert abs(r["peaks_hz"][0][0] - 12) < 0.5
-    assert r["nyquist_hz"] == r["rate_hz"] / 2
+    assert r["nyquist_hz"] == r["sample_rate_hz"] / 2
+
+
+async def test_vibration_result_names_the_machine_frequency(store, tmp_path):
+    # Live run: gemma4:e2b reported "rate_hz" (the phone's sample rate) as the machine's
+    # vibration rate. The result now names both plainly.
+    for mode in ("v1", "v2"):
+        r = await make(store, mode, tmp_path).run("read_vibration", {"seconds": 3}, "r1", "c1")
+        assert "rate_hz" not in r and "sample_rate_hz" in r
+    assert abs(r["top_peak_hz"] - 12) < 0.5
+    status = await make(store, "v2", tmp_path).run("phone_status", {}, "r2", "c1")
+    assert "rate_hz" not in status and "sample_rate_hz" in status
 
 
 async def test_v1_returns_samples(store, tmp_path):

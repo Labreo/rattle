@@ -73,6 +73,6 @@ $("ask").onsubmit = async (ev) => {
 setInterval(async () => {
   try {
     const s = await (await fetch("/status")).json();
-    $("phone").textContent = s.connected ? `phone: ${s.rate_hz ?? "?"} Hz${s.phone_moved ? ", moved" : ""}` : "phone: offline";
+    $("phone").textContent = s.connected ? `phone: ${s.sample_rate_hz ?? "?"} Hz${s.phone_moved ? ", moved" : ""}` : "phone: offline";
   } catch (_) { $("phone").textContent = "server offline"; }
 }, 1000);

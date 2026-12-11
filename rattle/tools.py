@@ -96,7 +96,10 @@ class Tools:
         w = self.store.window(seconds)
         f = vibration_features(w)
         features = {
-            "rate_hz": _r(f.rate_hz, 1),
+            # The machine's strongest vibration frequency, first so it is read first.
+            "top_peak_hz": _r(f.peaks[0][0]) if f.peaks else None,
+            # Named so the model can't mistake the phone's sampling for the machine.
+            "sample_rate_hz": _r(f.rate_hz, 1),
             "nyquist_hz": _r(f.rate_hz, 1) / 2,
             "peaks_hz": [[_r(hz), _r(m, 3)] for hz, m in f.peaks],
             "rms": [_r(v, 4) for v in f.rms],
@@ -145,7 +148,7 @@ class Tools:
         if self.mode == "v1":
             return {
                 **common,
-                "rate_hz": features["rate_hz"],
+                "sample_rate_hz": features["sample_rate_hz"],
                 "nyquist_hz": features["nyquist_hz"],
                 "n": features["n"],
                 "samples": samples,
@@ -162,7 +165,7 @@ class Tools:
 
     async def _phone_status(self, args: dict, reading_id: str, conversation_id: str) -> dict:
         try:
-            rate = self._vib_features(2)[0]["rate_hz"]
+            rate = self._vib_features(2)[0]["sample_rate_hz"]
         except EmptyWindow:
             rate = None
         return {
@@ -170,7 +173,7 @@ class Tools:
             "placed": self.store.placed(),
             "drift_deg": _r(self.store.drift_deg(), 1),
             "phone_moved": self.store.moved(),
-            "rate_hz": rate,
+            "sample_rate_hz": rate,
         }
 
     def _snapshot(self) -> dict:

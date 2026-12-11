@@ -60,8 +60,9 @@ class FakeClient:
         self.calls: list[list[dict]] = []
         self.chat = NS(completions=NS(create=self._create))
 
-    async def _create(self, model, messages, tools=None, **_):
+    async def _create(self, model, messages, tools=None, **kwargs):
         self.calls.append([dict(m) for m in messages])
+        self.kwargs = kwargs
         step = self.script.pop(0) if len(self.script) > 1 else self.script[0]
         return step(messages)
 
@@ -179,3 +180,35 @@ async def test_concurrent_asks_on_one_conversation_take_turns(store, tmp_path):
     agent = make_agent(store, client, "v2", tmp_path)
     await asyncio.gather(agent.ask("First?", "c1"), agent.ask("Second?", "c1"))
     assert [m["role"] for m in client.calls[-1]] == ["system", "user", "assistant", "user"]
+
+
+async def test_thinking_is_off_for_local_model(store, tmp_path):
+    # gemma4:e2b with thinking on takes ~18 s per call; off, ~1 s with the same tool-call rate (spikes/NOTES.md).
+    client = FakeClient([lambda _m: response(tool_calls=[tool_call("read_vibration", {"seconds": 3})]), answer_citing_last_reading()])
+    await make_agent(store, client, "v2", tmp_path).ask("Is the fan on?", "c1")
+    assert client.kwargs.get("reasoning_effort") == "none"
+
+
+def test_token_estimate_counts_each_digit():
+    from rattle.agent import estimate_tokens
+
+    # Measured on gemma4:e2b: 13,944 chars of numbers were 13,957 prompt tokens.
+    numbers = json.dumps([[i * 1.5, -0.25] for i in range(500)])
+    assert estimate_tokens(numbers) >= 0.9 * len(numbers)
+    assert estimate_tokens("The fan is running smoothly today") <= 15
+
+
+async def test_prompt_over_context_fails_loudly(store, tmp_path, spans, monkeypatch):
+    # Ollama silently truncates a prompt longer than its window; the model then answers
+    # from almost nothing. Refuse instead, and mark the trace.
+    from rattle.agent import ContextOverflow
+
+    monkeypatch.setattr(config, "NUM_CTX", 4000)
+    client = FakeClient([lambda _m: response(tool_calls=[tool_call("read_vibration", {"seconds": 5})]), UNCITED])
+    agent = make_agent(store, client, "v1", tmp_path)
+    with pytest.raises(ContextOverflow):
+        await agent.ask("Is the fan on?", "c1")
+    assert len(client.calls) == 1  # the raw samples never reached the model
+    assert [m["role"] for m in agent._history["c1"]] == ["system"]  # the turn was rolled back
+    run = [s for s in spans() if s["name"] == "invoke_agent rattle"][0]
+    assert (run["status"], run["error.type"]) == ("error", "context_overflow")

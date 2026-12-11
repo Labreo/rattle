@@ -38,6 +38,17 @@ def _assistant_message(msg) -> dict:
     return out
 
 
+class ContextOverflow(RuntimeError):
+    """The prompt would not fit the model's window; Ollama would truncate it silently."""
+
+
+def estimate_tokens(text: str) -> int:
+    """Upper-ish estimate for gemma: digits, spaces and punctuation are about one token each
+    (measured: 13,944 chars of numbers were 13,957 tokens), letters about four to a token."""
+    letters = sum(ch.isalpha() for ch in text)
+    return (len(text) - letters) + letters // 4
+
+
 class Agent:
     def __init__(self, client, model: str, tools: Tools, store: ReadingStore, mode: Literal["v1", "v2"]):
         self.client = client
@@ -49,7 +60,12 @@ class Agent:
         self._locks: dict[str, asyncio.Lock] = {}
 
     async def _chat(self, messages: list[dict]):
-        call = self.client.chat.completions.create(model=self.model, messages=messages, tools=TOOL_SCHEMAS)
+        needed = estimate_tokens(json.dumps(messages) + json.dumps(TOOL_SCHEMAS)) + config.MAX_OUTPUT_TOKENS
+        if needed > config.NUM_CTX:
+            raise ContextOverflow(f"prompt needs about {needed} tokens, the model window is {config.NUM_CTX}")
+        call = self.client.chat.completions.create(
+            model=self.model, messages=messages, tools=TOOL_SCHEMAS, reasoning_effort=config.REASONING_EFFORT
+        )
         if not config.MANUAL_CHAT_SPANS:
             return await call
         with tracing.chat_span(self.model, messages) as span:
@@ -103,7 +119,11 @@ class Agent:
 
         with tracing.agent_span(question, self.model, self.mode) as span:
             for _ in range(config.MAX_AGENT_STEPS):
-                resp = await self._chat(history)
+                try:
+                    resp = await self._chat(history)
+                except ContextOverflow as e:
+                    tracing.mark_error(span, "context_overflow", str(e))
+                    raise
                 tokens_in += resp.usage.prompt_tokens
                 tokens_out += resp.usage.completion_tokens
                 msg = resp.choices[0].message

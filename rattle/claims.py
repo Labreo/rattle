@@ -15,7 +15,8 @@ _TOKEN = re.compile(rf"(?<![\w.\-])({_NUMBER})(st|nd|rd|th|%)?(?![\w.])", re.IGN
 _RANGE = re.compile(rf"(?<![\w.])({_NUMBER})\s*(?:-|–|to)\s*({_NUMBER})\s*hz\b", re.IGNORECASE)
 _AFTER_UNIT = re.compile(r"\s*(hz|dbfs|db|samples?|seconds?|secs?|s)\b", re.IGNORECASE)
 _WORD_AFTER = re.compile(r"\s+[a-z]", re.IGNORECASE)
-_RATE_WORDS = re.compile(r"\b(sample[sd]?|sampling|rate)\b", re.IGNORECASE)
+# Only the phone's sampling counts as rate context; "vibration rate" is a claim about the machine.
+_RATE_WORDS = re.compile(r"\b(sample[sd]?|sampling)\b", re.IGNORECASE)
 _NYQUIST_WORD = re.compile(r"\bnyquist\b", re.IGNORECASE)
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
@@ -183,7 +184,8 @@ def _judge(c: Claim, store: ReadingStore, conversation_id: str, now_ms: float) -
             if not (nyquist and abs(value - nyquist) <= config.FREQ_TOL_HZ):
                 return "number_mismatch"
         elif _RATE_WORDS.search(context):
-            if not (f.get("rate_hz") and abs(value - f["rate_hz"]) <= config.FREQ_TOL_HZ):
+            rate = f.get("sample_rate_hz")
+            if not (rate and abs(value - rate) <= config.FREQ_TOL_HZ):
                 return "number_mismatch"
         else:
             peak_hz.append(value)

@@ -47,3 +47,20 @@ def test_no_local_variables_in_errors():
         assert collect["user_info"] is False
     finally:
         sentry_sdk.init(dsn=None)
+
+
+def test_subprocess_spans_are_not_sent():
+    # The OpenAI SDK runs `file -b <python path>` for platform headers; the stdlib
+    # integration names that span with the full path, which holds the macOS user name.
+    import subprocess
+
+    Capture.spans = []
+    init_sentry("https://k@o1.ingest.sentry.io/1", transport=Capture)
+    try:
+        with sentry_sdk.start_span(name="outer"):
+            subprocess.run(["true"], check=True)
+        sentry_sdk.flush()
+        names = [s["name"] for s in Capture.spans]
+        assert names == ["outer"], names
+    finally:
+        sentry_sdk.init(dsn=None)
