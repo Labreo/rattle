@@ -52,7 +52,7 @@ Live with a phone:
 uv run python -m rattle.server --port 8765 --record runs/my-fan.jsonl
 ```
 
-On the phone, open `http://<mac-ip>:8765/phone`. Motion sensors need a secure origin, so first set `chrome://flags/#unsafely-treat-insecure-origin-as-secure` to `http://<mac-ip>:8765` and relaunch Chrome. Rest the phone flat on the machine and tap Start. `--record` saves the stream so you can replay it later.
+On the phone, open `http://<mac-ip>:8765/phone`. Motion sensors need a secure origin, so first set `chrome://flags/#unsafely-treat-insecure-origin-as-secure` to `http://<mac-ip>:8765` and relaunch Chrome. Tap **Start sensors**, rest the phone flat on the machine, tap **Place phone** to set the reference, and optionally **Start microphone** (only the 3 loudest frequencies and the level leave the phone, twice a second; no audio). `--record` saves the stream so you can replay it later.
 
 ## Evaluate
 
