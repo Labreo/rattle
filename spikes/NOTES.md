@@ -59,3 +59,11 @@ Open for Task 9 (tune before locking `eval/questions.yaml`):
 - v2 says "I cannot tell if the fan is running" even with a clear 11.9 Hz peak. Rule 5 ("do not diagnose") may make it too cautious.
 - The model cites `phone_status` as a reading_id. Status has no reading, so those claims are `no_evidence`.
 - A long v1 conversation will hit `ContextOverflow` within a few turns at 16k.
+
+## Sentry UI check (2026-12-11, real DSN)
+
+- Project `rattle` in org `kanak-waradkar` (EU region, ingest.de.sentry.io). DSN and org live in the git-ignored `.env`.
+- One v2 question in replay mode produced a trace with 8 spans: `http.server POST /ask` > `gen_ai.invoke_agent rattle` > 2 × `gen_ai.chat`, `execute_tool read_vibration` (3.0 s, the 3 s window), `execute_tool check_claims` (4 ms). Spans appeared in about 30 s.
+- The Agent Activity tab works with no extra setup: agent name, model `rattle-gemma4-e2b`, reasoning level `none`, tokens per call (639 in + 14 out on the first call), input and output messages.
+- Finding for the post: the first chat call took 20.2 s, and Sentry flagged it "53% slower than avg". It was a cold model load; warm calls are 1 to 6 s. Fix candidate: warm the model at server start.
+- The release field shows the git commit automatically.
