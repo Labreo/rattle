@@ -21,6 +21,9 @@ $("ask").onsubmit = async (ev) => {
   const question = $("question").value.trim();
   if (!question) return;
   const mode = document.querySelector("input[name=mode]:checked").value;
+  const button = $("ask").querySelector("button");
+  if (button.disabled) return; // one question at a time per conversation
+  button.disabled = true;
   const turn = el("div", "turn");
   turn.append(el("div", "q", question), el("div", "meta", "Measuring…"));
   $("turns").prepend(turn);
@@ -41,6 +44,8 @@ $("ask").onsubmit = async (ev) => {
   } catch (err) {
     turn.lastChild.textContent = "Request failed: " + err.message;
     return;
+  } finally {
+    button.disabled = false;
   }
   turn.lastChild.remove();
   turn.append(el("div", "answer", r.answer));

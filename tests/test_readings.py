@@ -75,3 +75,14 @@ def test_window_gap_check_is_what_splits(monkeypatch):
     store.push_accel(rows(60))
     store.push_accel(rows(60, start_ms=1500))
     assert len(store.window(5).t_ms) == 120
+
+
+def test_phone_reload_resets_buffer():
+    clock = FakeClock()
+    store = ReadingStore(clock)
+    store.push_accel(rows(1800, start_ms=600_000))  # 30 s from the old page
+    epoch = store.placement_epoch
+    store.push_accel(rows(120, start_ms=1_000))  # page reloaded: clock restarted
+    w = store.window(3)
+    assert max(w.t_ms) < 10_000 and min(w.t_ms) >= 1_000
+    assert store.placement_epoch == epoch + 1

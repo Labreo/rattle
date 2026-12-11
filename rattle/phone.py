@@ -30,6 +30,7 @@ def handle_message(msg: dict, store: ReadingStore) -> None:
                 peaks=[tuple(_numbers(p, 2)) for p in peaks],  # type: ignore[misc]
                 level_dbfs=float(msg.get("level_dbfs")),
                 received_ms=store.now_ms(),
+                bin_hz=float(msg.get("bin_hz") or 0.0),
             )
         )
     elif kind == "place":

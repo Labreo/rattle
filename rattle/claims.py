@@ -9,8 +9,14 @@ from rattle.readings import ReadingStore
 
 Reason = Literal["ok", "no_evidence", "stale", "moved", "number_mismatch", "above_nyquist", "possibly_aliased"]
 
-_HZ = re.compile(r"(-?\d+(?:\.\d+)?)\s*hz\b", re.IGNORECASE)
-_NUM = re.compile(r"-?\d+(?:\.\d+)?")
+_NUMBER = r"-?\d+(?:\.\d+)?"
+# A whole number: not part of a word or id like "9f3a21", not glued to another number.
+_TOKEN = re.compile(rf"(?<![\w.\-])({_NUMBER})(st|nd|rd|th|%)?(?![\w.])", re.IGNORECASE)
+_RANGE = re.compile(rf"(?<![\w.])({_NUMBER})\s*(?:-|–|to)\s*({_NUMBER})\s*hz\b", re.IGNORECASE)
+_AFTER_UNIT = re.compile(r"\s*(hz|dbfs|db|samples?|seconds?|secs?|s)\b", re.IGNORECASE)
+_WORD_AFTER = re.compile(r"\s+[a-z]", re.IGNORECASE)
+_RATE_WORDS = re.compile(r"\b(sample[sd]?|sampling|rate)\b", re.IGNORECASE)
+_NYQUIST_WORD = re.compile(r"\bnyquist\b", re.IGNORECASE)
 _FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
 
 
@@ -71,6 +77,15 @@ def _leaves(x) -> list[float]:
     return []
 
 
+def _field(x, keep) -> list[float]:
+    """Leaves under every dict key for which keep(key) is true, at any depth."""
+    if isinstance(x, dict):
+        return [v for k, item in x.items() for v in (_leaves(item) if keep(k) else _field(item, keep))]
+    if isinstance(x, (list, tuple)):
+        return [v for item in x for v in _field(item, keep)]
+    return []
+
+
 def _peak_freqs(r: Reading) -> list[float]:
     return [float(p[0]) for p in r.features.get("peaks_hz", [])]
 
@@ -79,13 +94,73 @@ def _close(v: float, ref: float) -> bool:
     return abs(v - ref) <= config.NUM_TOL * abs(ref) if ref else v == 0
 
 
-def _sound_peaks(store: ReadingStore, r: Reading) -> list[float]:
+def _sound_peaks(store: ReadingStore, r: Reading) -> list[tuple[float, float]]:
+    """(frequency, mic bin width) for sound readings taken near this reading."""
     return [
-        f
+        (f, float(s.features.get("bin_hz") or 0.0))
         for s in store.readings(r.conversation_id)
         if s.kind == "sound" and abs(s.taken_ms - r.taken_ms) <= config.FRESH_MS
         for f in _peak_freqs(s)
     ]
+
+
+def _numbers(text: str) -> tuple[list[tuple[float, str]], list[tuple[float, str, str]]]:
+    """Split a claim into Hz values and other numbers, each with the text before it.
+
+    Returns (hz, other): hz items are (value, before); other items are
+    (value, unit, before) with unit one of "%", "db", "samples", "seconds" or "".
+    Ordinals ("2nd") and small counts ("3 strongest peaks") are dropped.
+    """
+    hz, other = [], []
+    for m in _RANGE.finditer(text):
+        hz += [(float(m.group(1)), text[: m.start()]), (float(m.group(2)), text[: m.start()])]
+    text = _RANGE.sub(" ", text)
+    last_end = 0
+    for m in _TOKEN.finditer(text):
+        # Context is the text since the previous number, so "rate 60 Hz, peak 12 Hz" keeps them apart.
+        value, suffix, before = float(m.group(1)), (m.group(2) or "").lower(), text[last_end : m.start()]
+        last_end = m.end()
+        if suffix in ("st", "nd", "rd", "th"):
+            continue
+        if suffix == "%":
+            other.append((value, "%", before))
+            continue
+        unit = _AFTER_UNIT.match(text, m.end())
+        u = unit.group(1).lower() if unit else ""
+        if u == "hz":
+            hz.append((value, before))
+        elif u in ("db", "dbfs"):
+            other.append((value, "db", before))
+        elif u.startswith("sample"):
+            other.append((value, "samples", before))
+        elif u.startswith("s"):
+            other.append((value, "seconds", before))
+        elif value.is_integer() and 0 <= value <= 10 and _WORD_AFTER.match(text, m.end()):
+            continue  # a count: "3 strongest peaks", "2 axes"
+        else:
+            other.append((value, "", before))
+    return hz, other
+
+
+def _refs(features: dict, unit: str, before: str, claim: str) -> list[float]:
+    """The feature values a number in the claim may be checked against."""
+    if unit == "db":
+        return _field(features, lambda k: "level" in k or "db" in k)
+    if unit == "samples":
+        return _field(features, lambda k: k == "n")
+    if unit == "seconds":
+        return _field(features, lambda k: k == "seconds")
+    if unit == "%":
+        ratios = _field(features, lambda k: k == "ratios") or _leaves(features)
+        return ratios
+    text = claim.lower()
+    if "crest" in text:
+        return _field(features, lambda k: k == "crest")
+    if "rms" in text:
+        return _field(features, lambda k: k == "rms")
+    if "level" in text or "loud" in text:
+        return _field(features, lambda k: "level" in k or "db" in k)
+    return _leaves(features)
 
 
 def _judge(c: Claim, store: ReadingStore, conversation_id: str, now_ms: float) -> Reason:
@@ -94,29 +169,44 @@ def _judge(c: Claim, store: ReadingStore, conversation_id: str, now_ms: float) -
         return "no_evidence"
     if now_ms - r.taken_ms > config.FRESH_MS:
         return "stale"
-    if store.placement_epoch != r.placement_epoch:
+    if store.placement_epoch != r.placement_epoch or r.features.get("phone_moved"):
         return "moved"
-    hz_spans = [m.span(1) for m in _HZ.finditer(c.text)]
-    hz_values = [float(c.text[a:b]) for a, b in hz_spans]
-    nyquist = r.features.get("nyquist_hz")
+    # The cited id is not a claimed number.
+    text = re.sub(rf"(?<!\w){re.escape(c.reading_id)}(?!\w)", " ", c.text)
+    hz, other = _numbers(text)
+    f = r.features
+    nyquist = f.get("nyquist_hz")
+    peak_hz = []
+    for value, before in hz:
+        context = before
+        if _NYQUIST_WORD.search(context):
+            if not (nyquist and abs(value - nyquist) <= config.FREQ_TOL_HZ):
+                return "number_mismatch"
+        elif _RATE_WORDS.search(context):
+            if not (f.get("rate_hz") and abs(value - f["rate_hz"]) <= config.FREQ_TOL_HZ):
+                return "number_mismatch"
+        else:
+            peak_hz.append(value)
     # Checked before the peak match: a frequency above Nyquist can never match a peak,
     # and "the sensor can't see that" is the more useful reason.
-    if nyquist and any(f >= nyquist for f in hz_values):
+    if nyquist and any(v >= nyquist for v in peak_hz):
         return "above_nyquist"
-    peaks = _peak_freqs(r)
-    if any(not any(abs(f - p) <= config.FREQ_TOL_HZ for p in peaks) for f in hz_values):
+    peaks = _peak_freqs(r) + _field(f, lambda k: k in ("peaks_hz_baseline", "top_peak_hz_baseline"))
+    if any(not any(abs(v - p) <= config.FREQ_TOL_HZ for p in peaks) for v in peak_hz):
         return "number_mismatch"
-    leaves = _leaves(r.features)
-    for m in _NUM.finditer(c.text):
-        if any(a <= m.start() < b for a, b in hz_spans):
-            continue
-        if not any(_close(float(m.group()), leaf) for leaf in leaves):
+    for value, unit, before in other:
+        refs = _refs(f, unit, before, text)
+        if unit == "%":
+            candidates = [value / 100, 1 + value / 100, 1 - value / 100]
+            if not any(_close(x, ref) for x in candidates for ref in refs):
+                return "number_mismatch"
+        elif not any(_close(value, ref) for ref in refs):
             return "number_mismatch"
     if r.kind == "vibration" and nyquist:
         fs = 2 * nyquist
-        for f in hz_values:
-            for p in _sound_peaks(store, r):
-                if p >= nyquist and abs(abs(p - fs * round(p / fs)) - f) <= config.FREQ_TOL_HZ:
+        for v in peak_hz:
+            for p, bin_hz in _sound_peaks(store, r):
+                if p >= nyquist and abs(abs(p - fs * round(p / fs)) - v) <= config.FREQ_TOL_HZ + bin_hz / 2:
                     return "possibly_aliased"
     return "ok"
 

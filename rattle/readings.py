@@ -19,7 +19,8 @@ class ReadingStore:
 
     def __init__(self, clock: Callable[[], float]):
         self._clock = clock
-        self._accel: deque[list[float]] = deque()
+        self._accel: deque[list[float]] = deque(maxlen=config.ACCEL_BUFFER_S * 200)
+        self._last_accel_ms: float | None = None
         self._sounds: deque[SoundFeatures] = deque(maxlen=20)
         self._last_msg_ms: float | None = None
         self._ref_gravity: tuple[float, float, float] | None = None
@@ -30,7 +31,12 @@ class ReadingStore:
     def push_accel(self, rows: list[list[float]]) -> None:
         if not rows:
             return
+        if self._accel and rows[0][0] < self._accel[-1][0]:
+            # The phone page reloaded and its clock restarted: old rows can't share a window.
+            self._accel.clear()
+            self.placement_epoch += 1
         self._accel.extend(rows)
+        self._last_accel_ms = self._clock()
         newest = self._accel[-1][0]
         while self._accel and self._accel[0][0] < newest - config.ACCEL_BUFFER_S * 1000:
             self._accel.popleft()
@@ -98,6 +104,12 @@ class ReadingStore:
 
     def connected(self) -> bool:
         return self._last_msg_ms is not None and self._clock() - self._last_msg_ms <= config.DISCONNECTED_MS
+
+    def last_accel_ms(self) -> float | None:
+        return self._last_accel_ms
+
+    def accel_age_ms(self) -> float | None:
+        return None if self._last_accel_ms is None else self._clock() - self._last_accel_ms
 
     def last_message_ms(self) -> float | None:
         return self._last_msg_ms

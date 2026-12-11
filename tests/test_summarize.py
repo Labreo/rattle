@@ -28,7 +28,8 @@ ROWS = [
 def test_summarize_metrics():
     s = summarize(ROWS)
     assert s["answers"] == 3
-    assert s["fully_grounded"] == pytest.approx(2 / 3)
+    assert s["fully_grounded"] == pytest.approx(1 / 3)
+    assert s["shown_grounded"] == pytest.approx(2 / 3)
     assert s["removed_per_answer"] == pytest.approx(2 / 3)
     assert s["mean_tokens_in"] == pytest.approx(600)
     assert s["p50_latency_ms"] == pytest.approx(2000)
@@ -56,3 +57,11 @@ def test_render_has_one_column_per_file(tmp_path):
     header = table.splitlines()[0]
     assert "v1.jsonl" in header and "v2.jsonl" in header
     assert "Fully grounded answers" in table and "67%" in table
+
+
+def test_model_grounded_uses_all_claims_not_shown():
+    # v2 shows only kept claims; the model still made an uncited one
+    r = row(["a"], [("a", True), ("b", False)], 1, 1)
+    s = summarize([r])
+    assert s["fully_grounded"] == 0
+    assert s["shown_grounded"] == 1

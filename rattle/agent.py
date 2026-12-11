@@ -1,3 +1,4 @@
+import asyncio
 import json
 import time
 from dataclasses import dataclass
@@ -45,6 +46,7 @@ class Agent:
         self.store = store
         self.mode = mode
         self._history: dict[str, list[dict]] = {}
+        self._locks: dict[str, asyncio.Lock] = {}
 
     async def _chat(self, messages: list[dict]):
         call = self.client.chat.completions.create(model=self.model, messages=messages, tools=TOOL_SCHEMAS)
@@ -78,6 +80,11 @@ class Agent:
         return result, "error" in result
 
     async def ask(self, question: str, conversation_id: str) -> AgentResult:
+        # One turn at a time per conversation: interleaved turns corrupt the tool-call history.
+        async with self._locks.setdefault(conversation_id, asyncio.Lock()):
+            return await self._ask_locked(question, conversation_id)
+
+    async def _ask_locked(self, question: str, conversation_id: str) -> AgentResult:
         sentry_sdk.ai.set_conversation_id(conversation_id)
         system = prompts.SYSTEM_V2 if self.mode == "v2" else prompts.SYSTEM_V1
         history = self._history.setdefault(conversation_id, [{"role": "system", "content": system}])

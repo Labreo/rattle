@@ -30,6 +30,7 @@ class SoundFeatures:
     peaks: list[tuple[float, float]]
     level_dbfs: float
     received_ms: float
+    bin_hz: float = 0.0  # width of one FFT bin on the phone; peaks are only this precise
 
 
 @dataclass(frozen=True)

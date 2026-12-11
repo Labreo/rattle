@@ -15,6 +15,11 @@ def _grounded(r: dict) -> bool:
     return shown <= kept
 
 
+def _model_grounded(r: dict) -> bool:
+    """Every claim the model made survived the checker (v2 filtering can't inflate this)."""
+    return bool(r["verdicts"]) and all(v["kept"] for v in r["verdicts"])
+
+
 def summarize(rows: list[dict]) -> dict:
     ok = [r for r in rows if "error" not in r]
     n = len(ok)
@@ -24,7 +29,8 @@ def summarize(rows: list[dict]) -> dict:
     return {
         "answers": n,
         "failed_requests": len(rows) - n,
-        "fully_grounded": mean([_grounded(r) for r in ok]),
+        "fully_grounded": mean([_model_grounded(r) for r in ok]),
+        "shown_grounded": mean([_grounded(r) for r in ok]),
         "no_claim_answers": sum(not r["shown_claims"] for r in ok),
         "removed_per_answer": mean([sum(not v["kept"] for v in r["verdicts"]) for r in ok]),
         "mean_tokens_in": mean([r["tokens_in"] for r in ok]),
@@ -40,7 +46,8 @@ def summarize(rows: list[dict]) -> dict:
 _ROWS = [
     ("Answers", "answers", "{:.0f}"),
     ("Failed requests", "failed_requests", "{:.0f}"),
-    ("Fully grounded answers", "fully_grounded", "{:.0%}"),
+    ("Fully grounded answers (every claim the model made)", "fully_grounded", "{:.0%}"),
+    ("Answers whose shown claims are all grounded", "shown_grounded", "{:.0%}"),
     ("Answers with no claims", "no_claim_answers", "{:.0f}"),
     ("Claims removed per answer", "removed_per_answer", "{:.2f}"),
     ("Mean input tokens per answer", "mean_tokens_in", "{:,.0f}"),

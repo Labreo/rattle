@@ -45,3 +45,13 @@ async def test_replay_loop_shifts_timestamps(clock, tmp_path):
     t = store.window(10).t_ms
     assert len(t) == 2 * len(rows)
     assert all(b > a for a, b in zip(t, t[1:]))
+
+
+async def test_replay_loop_does_not_replace_phone(clock, tmp_path):
+    path = tmp_path / "run.jsonl"
+    rec = Recorder(path)
+    rec.write({"type": "accel", "rows": vib_rows(seconds=1)}, at_ms=0)
+    rec.write({"type": "place"}, at_ms=100)
+    store = ReadingStore(clock)
+    await play(path, store, loops=3, sleep=no_sleep)
+    assert store.placement_epoch == 1

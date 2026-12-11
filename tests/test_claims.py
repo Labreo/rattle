@@ -114,3 +114,57 @@ def test_possibly_aliased(store):
 def test_not_aliased_without_sound(store):
     put(store, rid="rv")
     assert verdict(store, "The machine vibrates at 10 Hz", rid="rv").reason == "ok"
+
+
+# --- final review fixes ---
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The 3 strongest peaks are near 12 Hz",
+        "Vibration between 10-12 Hz",
+        "The 2nd peak is at 24 Hz",
+        "Sample rate is 60 Hz",
+        "Nyquist is 30 Hz",
+        "Sample rate 60 Hz shows a peak at 12 Hz",
+        "Measured for 5 seconds",
+        "Level is -38 dBFS",
+    ],
+)
+def test_true_claims_are_kept(store, text):
+    put(store, features={**VIB, "seconds": 5, "level_dbfs": -38.0})
+    assert verdict(store, text).reason == "ok"
+
+
+@pytest.mark.parametrize("text", ["Crest factor is 5", "RMS is 300"])
+def test_number_must_match_the_field_it_names(store, text):
+    put(store)
+    assert verdict(store, text).reason == "number_mismatch"
+
+
+def test_percent_matches_ratio(store):
+    put(store, features={**VIB, "ratios": {"rms_z": 1.5}})
+    assert verdict(store, "Vibration is 50% stronger than baseline").reason == "ok"
+    assert verdict(store, "Vibration is 90% stronger than baseline").reason == "number_mismatch"
+
+
+def test_reading_id_in_text_is_ignored(store):
+    put(store, rid="9f3a21")
+    assert verdict(store, "Reading 9f3a21 shows a peak at 12 Hz", rid="9f3a21").reason == "ok"
+
+
+def test_baseline_peaks_can_be_cited(store):
+    put(store, features={**VIB, "peaks_hz_baseline": [[18.0, 2.0]]})
+    assert verdict(store, "The baseline peak was 18 Hz").reason == "ok"
+
+
+def test_reading_taken_while_moved_is_removed(store):
+    put(store, features={**VIB, "phone_moved": True})
+    v = verdict(store, "Peak at 12 Hz")
+    assert (v.kept, v.reason) == (False, "moved")
+
+
+def test_aliasing_uses_mic_bin_width(store):
+    put(store, rid="rv")
+    put(store, rid="rs", kind="sound", features={"peaks_hz": [[46.9, 4.0]], "level_dbfs": -30.0, "bin_hz": 11.72})
+    assert verdict(store, "The machine vibrates at 10 Hz", rid="rv").reason == "possibly_aliased"

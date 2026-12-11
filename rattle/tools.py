@@ -1,5 +1,6 @@
 import asyncio
 import json
+import math
 from pathlib import Path
 from typing import Awaitable, Callable, Literal
 
@@ -75,7 +76,10 @@ class Tools:
     @staticmethod
     def _seconds(args: dict) -> int:
         raw = args.get("seconds", 3)
-        seconds = int(float(raw))  # "5" -> 5; "five" raises ValueError
+        value = float(raw)  # "5" -> 5.0; "five" raises ValueError
+        if not math.isfinite(value):
+            raise ValueError(f"seconds must be a finite number, got {raw!r}")
+        seconds = int(value)
         return max(config.MIN_READ_S, min(config.MAX_READ_S, seconds))
 
     @staticmethod
@@ -86,6 +90,9 @@ class Tools:
         return label.strip()
 
     def _vib_features(self, seconds: float) -> tuple[dict, list[list[float]]]:
+        age = self.store.accel_age_ms()
+        if age is None or age > config.DISCONNECTED_MS:
+            raise EmptyWindow("no motion data from the phone" if age is None else f"no motion data from the phone for {age / 1000:.0f} s")
         w = self.store.window(seconds)
         f = vibration_features(w)
         features = {
@@ -95,24 +102,31 @@ class Tools:
             "rms": [_r(v, 4) for v in f.rms],
             "crest": _r(f.crest),
             "n": f.n,
+            "seconds": seconds,
+            "phone_moved": self.store.moved(),
         }
         samples = [[_r(t, 1), _r(x, 3), _r(y, 3), _r(z, 3)] for t, x, y, z in zip(w.t_ms, w.x, w.y, w.z)]
         return features, samples
 
     def _sound_features(self, max_age_ms: float) -> dict:
         s = self.store.latest_sound(max_age_ms)
-        return {"peaks_hz": [[_r(hz), _r(m, 3)] for hz, m in s.peaks], "level_dbfs": _r(s.level_dbfs, 1)}
+        return {
+            "peaks_hz": [[_r(hz), _r(m, 3)] for hz, m in s.peaks],
+            "level_dbfs": _r(s.level_dbfs, 1),
+            "bin_hz": _r(s.bin_hz),
+            "received_ms": s.received_ms,
+        }
 
     def _age_ms(self) -> float:
-        last = self.store.last_message_ms()
-        return _r(self.store.now_ms() - last, 0) if last is not None else -1
+        age = self.store.accel_age_ms()
+        return _r(age, 0) if age is not None else -1
 
-    def _record(self, reading_id: str, kind, conversation_id: str, features: dict) -> None:
+    def _record(self, reading_id: str, kind, conversation_id: str, features: dict, taken_ms: float) -> None:
         self.store.record(
             Reading(
                 reading_id=reading_id,
                 kind=kind,
-                taken_ms=self.store.now_ms(),
+                taken_ms=taken_ms,
                 placement_epoch=self.store.placement_epoch,
                 conversation_id=conversation_id,
                 features=features,
@@ -126,7 +140,7 @@ class Tools:
         await self._sleep(seconds)
         features, samples = self._vib_features(seconds)
         # The stored reading always holds computed features so the claim checker works in both modes.
-        self._record(reading_id, "vibration", conversation_id, features)
+        self._record(reading_id, "vibration", conversation_id, features, self.store.last_accel_ms())
         common = {"reading_id": reading_id, "age_ms": self._age_ms(), "phone_moved": self.store.moved()}
         if self.mode == "v1":
             return {
@@ -142,8 +156,9 @@ class Tools:
         seconds = self._seconds(args)
         await self._sleep(seconds)
         features = self._sound_features(max_age_ms=seconds * 1000 + 1000)
-        self._record(reading_id, "sound", conversation_id, features)
-        return {"reading_id": reading_id, "age_ms": self._age_ms(), **features}
+        received = features.pop("received_ms")
+        self._record(reading_id, "sound", conversation_id, features, received)
+        return {"reading_id": reading_id, "age_ms": _r(self.store.now_ms() - received, 0), **features}
 
     async def _phone_status(self, args: dict, reading_id: str, conversation_id: str) -> dict:
         try:
@@ -162,6 +177,7 @@ class Tools:
         snap = {"vibration": self._vib_features(5)[0]}
         try:
             snap["sound"] = self._sound_features(max_age_ms=5_000)
+            snap["sound"].pop("received_ms")
         except EmptyWindow:
             snap["sound"] = None
         return snap
@@ -200,5 +216,9 @@ class Tools:
         }
         if base.get("sound") and now.get("sound"):
             result["level_change_db"] = _r(now["sound"]["level_dbfs"] - base["sound"]["level_dbfs"], 1)
-        self._record(reading_id, "vibration", conversation_id, {**nv, "ratios": ratios})
+        # Record everything the model is told, so each number in it can be cited.
+        features = {**nv, "ratios": ratios, "peaks_hz_baseline": bv["peaks_hz"]}
+        if "level_change_db" in result:
+            features["level_change_db"] = result["level_change_db"]
+        self._record(reading_id, "vibration", conversation_id, features, self.store.last_accel_ms())
         return result

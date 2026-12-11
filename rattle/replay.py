@@ -51,6 +51,8 @@ async def play(
             await sleep(max(0.0, (e["at_ms"] - prev) / 1000 / speed))
             prev = e["at_ms"]
             msg = e["msg"]
+            if k and msg.get("type") == "place":
+                continue  # the phone was placed once; replaying it would invalidate readings
             if k and msg.get("type") == "accel":
                 msg = copy.deepcopy(msg)
                 for r in msg["rows"]:

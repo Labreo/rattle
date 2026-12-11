@@ -1,3 +1,4 @@
+import pytest
 from rattle import config
 from rattle.models import SoundFeatures
 from rattle.readings import ReadingStore
@@ -70,3 +71,58 @@ async def test_reading_recorded_with_id(store, clock, tmp_path):
 def test_schemas_cover_tools():
     names = {s["function"]["name"] for s in TOOL_SCHEMAS}
     assert names == {"read_vibration", "read_sound", "phone_status", "save_baseline", "compare_to_baseline"}
+
+
+# --- final review fixes ---
+
+async def test_old_data_after_phone_goes_quiet_is_an_error(store, clock, tmp_path):
+    clock.now += 600_000  # phone silent for 10 minutes
+    t = make(store, "v2", tmp_path)
+    r = await t.run("read_vibration", {"seconds": 3}, "r1", "c1")
+    assert r["error"] == "no_samples"
+    assert (await t.run("save_baseline", {"label": "x"}, "r2", "c1"))["error"] == "no_samples"
+
+
+async def test_reading_time_is_when_data_arrived(store, clock, tmp_path):
+    arrived = clock.now
+    clock.now += 1_500
+    await make(store, "v2", tmp_path).run("read_vibration", {"seconds": 1}, "r1", "c1")
+    assert store.get("r1").taken_ms == arrived
+
+
+async def test_infinite_seconds_is_bad_arguments(store, tmp_path):
+    t = make(store, "v2", tmp_path)
+    for raw in ("Infinity", 1e999, "nan"):
+        assert (await t.run("read_vibration", {"seconds": raw}, "r", "c1"))["error"] == "bad_arguments"
+
+
+async def test_reading_while_moved_is_marked(store, tmp_path):
+    import math as m
+    from tests.conftest import vib_rows
+
+    rows = vib_rows(seconds=2, start_ms=6000)
+    g = (9.8 * m.sin(m.radians(30)), 0.0, 9.8 * m.cos(m.radians(30)))
+    for r in rows:
+        r[4:7] = g
+    store.push_accel(rows)
+    await make(store, "v2", tmp_path).run("read_vibration", {"seconds": 1}, "r1", "c1")
+    assert store.get("r1").features["phone_moved"] is True
+
+
+async def test_compare_records_baseline_values(clock, tmp_path):
+    from rattle.models import SoundFeatures
+    from rattle.readings import ReadingStore
+    from tests.conftest import vib_rows
+
+    s = ReadingStore(clock)
+    s.push_accel(vib_rows(seconds=5, freq_hz=12))
+    s.set_placement()
+    s.push_sound(SoundFeatures(peaks=[(100.0, 1.0)], level_dbfs=-40.0, received_ms=clock.now))
+    t = make(s, "v2", tmp_path)
+    await t.run("save_baseline", {"label": "fan"}, "b", "c1")
+    s.push_accel(vib_rows(seconds=6, freq_hz=20, start_ms=5000))
+    s.push_sound(SoundFeatures(peaks=[(100.0, 1.0)], level_dbfs=-35.0, received_ms=clock.now))
+    await t.run("compare_to_baseline", {"label": "fan"}, "r", "c1")
+    f = s.get("r").features
+    assert f["level_change_db"] == 5.0
+    assert f["peaks_hz_baseline"][0][0] == pytest.approx(12, abs=0.5)

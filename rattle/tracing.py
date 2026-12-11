@@ -1,6 +1,7 @@
 """Sentry setup and gen_ai span helpers (Sentry Python SDK 3.x, span streaming)."""
 
 import json
+import re
 import uuid
 from contextlib import contextmanager
 from typing import Iterator
@@ -10,14 +11,46 @@ import sentry_sdk
 from rattle import config
 
 
-def init_sentry(dsn: str | None) -> None:
+_PRIVATE_ATTRS = ("process.command_args", "user.ip_address", "client.address", "user_agent.", "http.request.header.")
+# Page loads, static files and the 1 Hz status polls would bury the agent traces.
+# The span name at creation is the full URL, so match the path attribute instead.
+_IGNORED_SPANS = [{"attributes": {"url.path": re.compile(r"/(status|phone|web/.*)?")}}]
+
+
+def _scrub_span(span: dict, _hint) -> dict:
+    attrs = span.get("attributes") or {}
+    for key in [k for k in attrs if k.startswith(_PRIVATE_ATTRS)]:
+        del attrs[key]
+    return span
+
+
+def _scrub_event(event: dict, _hint) -> dict:
+    for exc in (event.get("exception") or {}).get("values", []):
+        for frame in (exc.get("stacktrace") or {}).get("frames", []):
+            frame.pop("abs_path", None)  # contains the macOS user name
+            frame.pop("vars", None)
+    return event
+
+
+def init_sentry(dsn: str | None, **extra) -> None:
     if not dsn:
         return
     sentry_sdk.init(
         dsn=dsn,
         traces_sample_rate=1.0,
         server_name="rattle",  # the default is the Mac's hostname
-        data_collection={"gen_ai": {"inputs": True, "outputs": True}},
+        # SDK 3 replaced send_default_pii / include_local_variables with data_collection.
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_headers": {"request": {"mode": "off"}},
+            "stack_frame_variables": False,
+            "gen_ai": {"inputs": True, "outputs": True},
+        },
+        before_send_span=_scrub_span,
+        before_send=_scrub_event,
+        ignore_spans=_IGNORED_SPANS,
+        **extra,
     )
 
 

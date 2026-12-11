@@ -24,11 +24,13 @@ function send(msg) {
 function onMotion(e) {
   const a = e.accelerationIncludingGravity;
   if (!a || a.x === null) return;
-  const now = performance.now();
+  // Event time, not handler time (a busy page delays handlers), on an epoch clock so a
+  // page reload does not restart the timebase from zero.
+  const t = performance.timeOrigin + e.timeStamp;
   if (!gravity) gravity = [a.x, a.y, a.z];
   gravity = gravity.map((g, i) => g + GRAVITY_ALPHA * ([a.x, a.y, a.z][i] - g));
-  rows.push([now, a.x, a.y, a.z, gravity[0], gravity[1], gravity[2]]);
-  sampleTimes.push(now);
+  rows.push([t, a.x, a.y, a.z, gravity[0], gravity[1], gravity[2]]);
+  sampleTimes.push(performance.now());
 }
 
 async function keepAwake() {
@@ -81,7 +83,7 @@ $("mic").onclick = async () => {
   });
   const ctx = new AudioContext();
   const analyser = ctx.createAnalyser();
-  analyser.fftSize = 4096;
+  analyser.fftSize = 16384; // about 2.9 Hz per bin at 48 kHz, fine enough for the aliasing check
   analyser.smoothingTimeConstant = 0.5;
   ctx.createMediaStreamSource(stream).connect(analyser);
   const freq = new Float32Array(analyser.frequencyBinCount);
@@ -106,6 +108,6 @@ $("mic").onclick = async () => {
     const level = 20 * Math.log10(Math.sqrt(sum / wave.length) || 1e-9);
     $("peaks").textContent = top.map((p) => p[0]).join(", ") || "-";
     $("level").textContent = level.toFixed(1);
-    send({ type: "sound", peaks: top, level_dbfs: +level.toFixed(1) });
+    send({ type: "sound", peaks: top, level_dbfs: +level.toFixed(1), bin_hz: +binHz.toFixed(3) });
   }, SEND_SOUND_MS);
 };

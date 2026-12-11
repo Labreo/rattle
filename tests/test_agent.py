@@ -164,3 +164,18 @@ async def test_failed_model_call_rolls_back_history(store, tmp_path):
     await agent.ask("Second?", "c1")
     contents = [m.get("content") for m in client.calls[-1]]
     assert "First?" not in contents and "Second?" in contents
+
+
+async def test_concurrent_asks_on_one_conversation_take_turns(store, tmp_path):
+    import asyncio
+
+    class SlowClient(FakeClient):
+        async def _create(self, model, messages, tools=None, **_):
+            await asyncio.sleep(0.01)
+            return await super()._create(model, messages, tools)
+
+    client = SlowClient([UNCITED])
+    client.chat.completions.create = client._create
+    agent = make_agent(store, client, "v2", tmp_path)
+    await asyncio.gather(agent.ask("First?", "c1"), agent.ask("Second?", "c1"))
+    assert [m["role"] for m in client.calls[-1]] == ["system", "user", "assistant", "user"]
