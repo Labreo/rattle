@@ -69,5 +69,12 @@ Open for Task 9 (tune before locking `eval/questions.yaml`):
 - Project `rattle` in org `kanak-waradkar` (EU region, ingest.de.sentry.io). DSN and org live in the git-ignored `.env`.
 - One v2 question in replay mode produced a trace with 8 spans: `http.server POST /ask` > `gen_ai.invoke_agent rattle` > 2 × `gen_ai.chat`, `execute_tool read_vibration` (3.0 s, the 3 s window), `execute_tool check_claims` (4 ms). Spans appeared in about 30 s.
 - The Agent Activity tab works with no extra setup: agent name, model `rattle-gemma4-e2b`, reasoning level `none`, tokens per call (639 in + 14 out on the first call), input and output messages.
-- Finding for the post: the first chat call took 20.2 s, and Sentry flagged it "53% slower than avg". It was a cold model load; warm calls are 1 to 6 s. Fix candidate: warm the model at server start.
+- Finding for the post: the first chat call took 20.2 s, and Sentry flagged it "53% slower than avg". It was a cold model load; warm calls are 1 to 6 s. **Fixed 2026-12-12:** the server sends one 1-token chat call at startup (`create_app(warm=...)`); a failed warm-up only logs. Proof in Sentry still to capture: first question's chat span after a restart.
+
+## Prompt fixes before the eval run (2026-12-12)
+
+- v2 rule 3 now says `phone_status has no reading_id: never cite it` (the live run cited it, so those claims were all `no_evidence`).
+- Machine examples in both prompts now name the eval machines: fan, microwave, treadmill, fridge, washing machine.
+- Re-ran `spikes.gemma_tools --model rattle-gemma4-e2b --prompt real --think off`: still **10/10** tool calls, median 0.5 s; the first call took 29.1 s because it loaded the model, the cold start the warm-up removes.
+- Still open, needs the real machines: whether v2 stays too cautious ("I cannot tell if the fan is running" with a clear peak).
 - The release field shows the git commit automatically.

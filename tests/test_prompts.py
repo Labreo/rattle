@@ -22,3 +22,9 @@ def test_both_modes_know_the_phone_is_on_the_machine():
     for prompt in (SYSTEM_V1, SYSTEM_V2):
         assert "The phone is already on the machine the user is asking about." in prompt
     assert "Use them to answer." in SYSTEM_V1 and "if helpful" not in SYSTEM_V1
+
+
+def test_v2_says_phone_status_is_not_a_reading():
+    # Live run: the model cited "phone_status" as a reading_id; status has no reading, so
+    # every such claim was removed as no_evidence.
+    assert "phone_status has no reading_id" in SYSTEM_V2

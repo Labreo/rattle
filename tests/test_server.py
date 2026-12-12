@@ -108,3 +108,27 @@ def test_ask_model_failure_returns_502(clock):
     r = client.post("/ask", json={"question": "q", "conversation_id": "c1", "mode": "v2"})
     assert r.status_code == 502
     assert "not found" in r.json()["detail"]
+
+
+def test_model_is_warmed_at_startup(clock):
+    # Sentry UI check (spikes/NOTES.md): the first chat call took 20.2 s, a cold model load;
+    # warm calls take 1 to 6 s. The server loads the model once when it starts.
+    calls = []
+
+    async def warm():
+        calls.append("warm")
+
+    store = ReadingStore(clock)
+    app = create_app(store, {"v1": FakeAgent(), "v2": FakeAgent()}, warm=warm)
+    with TestClient(app):
+        pass
+    assert calls == ["warm"]
+
+
+def test_failed_warmup_does_not_stop_the_server(clock):
+    async def warm():
+        raise ConnectionError("ollama not running")
+
+    store = ReadingStore(clock)
+    with TestClient(create_app(store, {"v1": FakeAgent(), "v2": FakeAgent()}, warm=warm)) as client:
+        assert client.get("/status").status_code == 200

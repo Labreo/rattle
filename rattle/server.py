@@ -35,6 +35,15 @@ def trace_url(org: str | None, trace_id: str) -> str | None:
     return f"https://{org}.sentry.io/explore/traces/trace/{trace_id}/"
 
 
+async def _warm(warm) -> None:
+    # A cold model load made the first chat call 20.2 s (spikes/NOTES.md). Load it once at
+    # startup; if the model server is down, the first question reports that instead.
+    try:
+        await warm()
+    except Exception as e:
+        print(f"model warm-up failed: {e}")
+
+
 def create_app(
     store: ReadingStore,
     agents: dict,
@@ -42,15 +51,18 @@ def create_app(
     recorder: Recorder | None = None,
     replay_path: Path | None = None,
     baselines_path: Path = ROOT / "baselines.json",
+    warm=None,
 ) -> FastAPI:
     status_tools = Tools(store, mode="v2", baselines_path=baselines_path)
 
     @asynccontextmanager
     async def lifespan(_app):
         task = asyncio.create_task(play(replay_path, store, loops=10_000)) if replay_path else None
+        warm_task = asyncio.create_task(_warm(warm)) if warm else None
         yield
-        if task:
-            task.cancel()
+        for t in (task, warm_task):
+            if t:
+                t.cancel()
 
     app = FastAPI(lifespan=lifespan)
     if WEB_DIR.exists():
@@ -125,7 +137,13 @@ def main() -> None:
         for mode in ("v1", "v2")
     }
     recorder = Recorder(args.record) if args.record else None
-    app = create_app(store, agents, os.environ.get("SENTRY_ORG"), recorder, args.replay)
+    async def warm():
+        await client.chat.completions.create(
+            model=config.MODEL, messages=[{"role": "user", "content": "ok"}], max_tokens=1,
+            reasoning_effort=config.REASONING_EFFORT,
+        )
+
+    app = create_app(store, agents, os.environ.get("SENTRY_ORG"), recorder, args.replay, warm=warm)
     # 0.0.0.0 so the phone on the same Wi-Fi can reach the page.
     uvicorn.run(app, host="0.0.0.0", port=args.port)
 
