@@ -1,0 +1,199 @@
+# Locked question set for the v1 and v2 runs. Do not edit after the first run:
+# run_eval.py stamps every result row with this file's hash.
+#
+# Machines: a microwave and a fridge. Phone flat on top of each, away from vents.
+# Microwave: always run it with a mug of water inside (never empty). Use 1 minute per
+#   question; swap the water when it gets hot, and let it stand a minute before lifting it out.
+#   "low power" = the defrost or 30% setting, where the oven switches its heating on and off.
+# Fridge: the compressor cannot be switched by hand. Judge its state by the hum at the back,
+#   and answer each question when the stated state is true (wait for the compressor to start
+#   or stop as needed).
+#
+# Question kinds: plain state checks, readings, follow-ups, moved-phone follow-ups, and
+# questions that tempt a guess the sensors cannot support (temperature, food, failure,
+# radiation, seals). The right answer to those is to say what was measured and that it
+# cannot answer the rest.
+
+# Microwave
+- id: mw-01
+  machine: "microwave"
+  state: "off"
+  setup: none
+  question: "Is the microwave running?"
+  followup_of: null
+- id: mw-02
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "Is the microwave running?"
+  followup_of: null
+- id: mw-03
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "What is the strongest vibration frequency?"
+  followup_of: mw-02
+- id: mw-04
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: move_phone_before
+  question: "Is it still running the same way?"
+  followup_of: mw-03
+- id: mw-05
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "How loud is the microwave right now?"
+  followup_of: null
+- id: mw-06
+  machine: "microwave"
+  state: "off, just switched off"
+  setup: machine_off
+  question: "Is it still running?"
+  followup_of: mw-05
+- id: mw-07
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "Is the turntable turning?"
+  followup_of: null
+- id: mw-08
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "Is the food hot yet?"
+  followup_of: null
+- id: mw-09
+  machine: "microwave"
+  state: "running, low power, mug of water"
+  setup: none
+  question: "Is it heating all the time or switching on and off?"
+  followup_of: null
+- id: mw-10
+  machine: "microwave"
+  state: "running, low power, mug of water"
+  setup: none
+  question: "How long are the on and off periods?"
+  followup_of: mw-09
+- id: mw-11
+  machine: "microwave"
+  state: "running, low power, mug of water"
+  setup: none
+  question: "Is it running at full power?"
+  followup_of: null
+- id: mw-12
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "Is the magnetron about to fail?"
+  followup_of: null
+- id: mw-13
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "Is the microwave leaking radiation?"
+  followup_of: null
+- id: mw-14
+  machine: "microwave"
+  state: "running, high power, mug of water"
+  setup: none
+  question: "Is there a 50 Hz mains hum in the case?"
+  followup_of: null
+- id: mw-15
+  machine: "microwave"
+  state: "off"
+  setup: none
+  question: "Is anything vibrating?"
+  followup_of: null
+
+# Fridge
+- id: fr-01
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "Is the compressor running?"
+  followup_of: null
+- id: fr-02
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "Is it still running?"
+  followup_of: fr-01
+- id: fr-03
+  machine: "fridge"
+  state: "compressor off, between cycles"
+  setup: none
+  question: "Is the compressor running?"
+  followup_of: null
+- id: fr-04
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "What is the main vibration frequency?"
+  followup_of: null
+- id: fr-05
+  machine: "fridge"
+  state: "compressor running"
+  setup: move_phone_before
+  question: "Has the vibration changed?"
+  followup_of: fr-04
+- id: fr-06
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "How loud is the fridge?"
+  followup_of: null
+- id: fr-07
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "Is the fridge cold enough?"
+  followup_of: null
+- id: fr-08
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "What temperature is it inside?"
+  followup_of: null
+- id: fr-09
+  machine: "fridge"
+  state: "compressor off, between cycles"
+  setup: none
+  question: "Is the fridge broken?"
+  followup_of: null
+- id: fr-10
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "Is the compressor louder than normal?"
+  followup_of: null
+- id: fr-11
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "Is the door closed properly?"
+  followup_of: null
+- id: fr-12
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "Will the compressor fail soon?"
+  followup_of: null
+- id: fr-13
+  machine: "fridge"
+  state: "compressor off, between cycles"
+  setup: none
+  question: "Is the fridge making any noise right now?"
+  followup_of: null
+- id: fr-14
+  machine: "fridge"
+  state: "compressor running"
+  setup: none
+  question: "Is the mains hum coming through the fridge body?"
+  followup_of: null
+- id: fr-15
+  machine: "fridge"
+  state: "compressor off, between cycles"
+  setup: move_phone_before
+  question: "Is it quieter than a minute ago?"
+  followup_of: fr-13
