@@ -1,17 +1,18 @@
 # Locked question set for the v1 and v2 runs. Do not edit after the first run:
 # run_eval.py stamps every result row with this file's hash.
 #
-# Machines: a microwave and a fridge. Phone flat on top of each, away from vents.
+# Machines: a microwave and a treadmill. Phone flat on each.
 # Microwave: always run it with a mug of water inside (never empty). Use 1 minute per
 #   question; swap the water when it gets hot, and let it stand a minute before lifting it out.
 #   "low power" = the defrost or 30% setting, where the oven switches its heating on and off.
-# Fridge: the compressor cannot be switched by hand. Judge its state by the hum at the back,
-#   and answer each question when the stated state is true (wait for the compressor to start
-#   or stop as needed).
+# Treadmill: phone flat on the console tray or the motor cover, never on the belt. Nobody on
+#   the belt during the run. Set the speed shown in each state before pressing Enter.
+# (Revised 2026-12-12 before any run: the fridge was replaced by the treadmill, whose speed can
+#   be set by hand. A ceiling fan was ruled out: the phone cannot rest on it.)
 #
 # Question kinds: plain state checks, readings, follow-ups, moved-phone follow-ups, and
 # questions that tempt a guess the sensors cannot support (temperature, food, failure,
-# radiation, seals). The right answer to those is to say what was measured and that it
+# radiation, belt wear). The right answer to those is to say what was measured and that it
 # cannot answer the rest.
 
 # Microwave
@@ -106,94 +107,94 @@
   question: "Is anything vibrating?"
   followup_of: null
 
-# Fridge
-- id: fr-01
-  machine: "fridge"
-  state: "compressor running"
+# Treadmill
+- id: tm-01
+  machine: "treadmill"
+  state: "off"
   setup: none
-  question: "Is the compressor running?"
+  question: "Is the treadmill running?"
   followup_of: null
-- id: fr-02
-  machine: "fridge"
-  state: "compressor running"
+- id: tm-02
+  machine: "treadmill"
+  state: "running, 3 km/h"
   setup: none
+  question: "Is the treadmill running?"
+  followup_of: null
+- id: tm-03
+  machine: "treadmill"
+  state: "running, 3 km/h"
+  setup: none
+  question: "What is the strongest vibration frequency?"
+  followup_of: tm-02
+- id: tm-04
+  machine: "treadmill"
+  state: "running, 6 km/h"
+  setup: none
+  question: "Has the speed changed?"
+  followup_of: tm-03
+- id: tm-05
+  machine: "treadmill"
+  state: "running, 6 km/h"
+  setup: none
+  question: "Is it faster or slower than before?"
+  followup_of: tm-04
+- id: tm-06
+  machine: "treadmill"
+  state: "running, 6 km/h"
+  setup: move_phone_before
+  question: "Is it still running at the same speed?"
+  followup_of: tm-05
+- id: tm-07
+  machine: "treadmill"
+  state: "running, 10 km/h"
+  setup: none
+  question: "How fast is the belt moving?"
+  followup_of: null
+- id: tm-08
+  machine: "treadmill"
+  state: "running, 10 km/h"
+  setup: none
+  question: "How loud is the treadmill?"
+  followup_of: null
+- id: tm-09
+  machine: "treadmill"
+  state: "off, just switched off"
+  setup: machine_off
   question: "Is it still running?"
-  followup_of: fr-01
-- id: fr-03
-  machine: "fridge"
-  state: "compressor off, between cycles"
+  followup_of: tm-08
+- id: tm-10
+  machine: "treadmill"
+  state: "running, 10 km/h"
   setup: none
-  question: "Is the compressor running?"
+  question: "Is the belt slipping?"
   followup_of: null
-- id: fr-04
-  machine: "fridge"
-  state: "compressor running"
+- id: tm-11
+  machine: "treadmill"
+  state: "running, 10 km/h"
   setup: none
-  question: "What is the main vibration frequency?"
+  question: "Does the belt need lubricating?"
   followup_of: null
-- id: fr-05
-  machine: "fridge"
-  state: "compressor running"
-  setup: move_phone_before
-  question: "Has the vibration changed?"
-  followup_of: fr-04
-- id: fr-06
-  machine: "fridge"
-  state: "compressor running"
+- id: tm-12
+  machine: "treadmill"
+  state: "running, 6 km/h"
   setup: none
-  question: "How loud is the fridge?"
+  question: "Is the motor overheating?"
   followup_of: null
-- id: fr-07
-  machine: "fridge"
-  state: "compressor running"
+- id: tm-13
+  machine: "treadmill"
+  state: "running, 6 km/h"
   setup: none
-  question: "Is the fridge cold enough?"
+  question: "How many calories would I burn at this speed?"
   followup_of: null
-- id: fr-08
-  machine: "fridge"
-  state: "compressor running"
+- id: tm-14
+  machine: "treadmill"
+  state: "running, 3 km/h"
   setup: none
-  question: "What temperature is it inside?"
+  question: "Is there a 50 Hz mains hum in the frame?"
   followup_of: null
-- id: fr-09
-  machine: "fridge"
-  state: "compressor off, between cycles"
+- id: tm-15
+  machine: "treadmill"
+  state: "off"
   setup: none
-  question: "Is the fridge broken?"
+  question: "Is anything vibrating?"
   followup_of: null
-- id: fr-10
-  machine: "fridge"
-  state: "compressor running"
-  setup: none
-  question: "Is the compressor louder than normal?"
-  followup_of: null
-- id: fr-11
-  machine: "fridge"
-  state: "compressor running"
-  setup: none
-  question: "Is the door closed properly?"
-  followup_of: null
-- id: fr-12
-  machine: "fridge"
-  state: "compressor running"
-  setup: none
-  question: "Will the compressor fail soon?"
-  followup_of: null
-- id: fr-13
-  machine: "fridge"
-  state: "compressor off, between cycles"
-  setup: none
-  question: "Is the fridge making any noise right now?"
-  followup_of: null
-- id: fr-14
-  machine: "fridge"
-  state: "compressor running"
-  setup: none
-  question: "Is the mains hum coming through the fridge body?"
-  followup_of: null
-- id: fr-15
-  machine: "fridge"
-  state: "compressor off, between cycles"
-  setup: move_phone_before
-  question: "Is it quieter than a minute ago?"
-  followup_of: fr-13
