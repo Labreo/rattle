@@ -1,6 +1,6 @@
 # Rattle
 
-Rattle answers questions about a household machine (a fan, a washing machine, a fridge) from what a phone resting on it has just measured. The phone streams its accelerometer and microphone to a Mac; a local open-weight model (Gemma 4 E2B through Ollama) answers with tools that read those streams. Every number in an answer must cite the reading that measured it, and a plain-code checker removes any claim it cannot ground before you see it.
+Rattle answers questions about a household machine (a microwave, a treadmill, a fan) from what a phone resting on it has just measured. The phone streams its accelerometer and microphone to a Mac; a local open-weight model (Gemma 4 E2B through Ollama) answers with tools that read those streams. Every number in an answer must cite the reading that measured it, and a plain-code checker removes any claim it cannot ground before you see it.
 
 Everything is traced with [Sentry Agent Tracing](https://docs.sentry.io/product/insights/ai/agents/): each answer is one `invoke_agent` span with its model calls, tool calls, token counts and the claim check, and every claim in the UI links to the trace that measured it.
 
