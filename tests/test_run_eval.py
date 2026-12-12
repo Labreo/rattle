@@ -65,3 +65,24 @@ def test_run_records_failed_request(tmp_path):
     run(qs, ask, lambda _p: next(answers), out, mode="v2", questions_sha="abc")
     line = json.loads(out.read_text())
     assert "502" in line["error"] and line["agrees_with_state"] is None
+
+
+def test_only_machine_keeps_one_machine_and_its_followups():
+    # Machines are run on different days; the locked file stays whole so its hash is unchanged.
+    from eval.run_eval import only_machine
+    qs = [
+        {"id": "mw-01", "machine": "microwave", "followup_of": None},
+        {"id": "tm-01", "machine": "treadmill", "followup_of": None},
+        {"id": "tm-02", "machine": "treadmill", "followup_of": "tm-01"},
+    ]
+    assert [q["id"] for q in only_machine(qs, "treadmill")] == ["tm-01", "tm-02"]
+    assert only_machine(qs, None) == qs
+    with pytest.raises(ValueError, match="no questions"):
+        only_machine(qs, "fridge")
+
+
+def test_only_machine_refuses_a_followup_of_another_machine():
+    from eval.run_eval import only_machine
+    qs = [{"id": "a", "machine": "x", "followup_of": None}, {"id": "b", "machine": "y", "followup_of": "a"}]
+    with pytest.raises(ValueError, match="follows"):
+        only_machine(qs, "y")

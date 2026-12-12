@@ -42,6 +42,20 @@ def load_questions(path: Path) -> list[dict]:
     return data
 
 
+def only_machine(questions: list[dict], machine: str | None) -> list[dict]:
+    """The questions for one machine, for running machines on different days."""
+    if machine is None:
+        return questions
+    keep = [q for q in questions if q["machine"] == machine]
+    if not keep:
+        raise ValueError(f"no questions for machine {machine!r}")
+    ids = {q["id"] for q in keep}
+    for q in keep:
+        if q["followup_of"] is not None and q["followup_of"] not in ids:
+            raise ValueError(f"question {q['id']!r} follows {q['followup_of']!r}, which is for another machine")
+    return keep
+
+
 def http_ask(base_url: str) -> Callable[[str, str, str], dict]:
     def ask(question: str, conversation_id: str, mode: str) -> dict:
         body = json.dumps({"question": question, "conversation_id": conversation_id, "mode": mode}).encode()
@@ -99,10 +113,12 @@ def main() -> None:
     p.add_argument("--mode", choices=["v1", "v2"], required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--questions", type=Path, default=HERE / "questions.yaml")
-    p.add_argument("--server", default="http://localhost:8000")
+    p.add_argument("--server", default="http://localhost:8765")
+    p.add_argument("--machine", help="run only this machine's questions (e.g. treadmill)")
     args = p.parse_args()
     sha = hashlib.sha256(args.questions.read_bytes()).hexdigest()[:12]
-    run(load_questions(args.questions), http_ask(args.server), input, args.out, args.mode, sha)
+    questions = only_machine(load_questions(args.questions), args.machine)
+    run(questions, http_ask(args.server), input, args.out, args.mode, sha)
 
 
 if __name__ == "__main__":
