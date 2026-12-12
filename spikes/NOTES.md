@@ -4,8 +4,12 @@ Machine: MacBook Air M3, 8 GB. Ollama 0.34.1. Run on 2026-12-11.
 
 ## Step 1: phone sample rate
 
-**Status: waiting for Kanak's Pixel.** `spikes/rate.html` is ready. Serve it with
-`python3 -m http.server 8000` from `spikes/` and open it on the phone. Expected about 60 Hz.
+**Status: done, 2026-12-12.** Pixel 8a, Chrome, phone flat and still for 30 s: 1,744 samples; median gap between `event.timeStamp` values 17 ms (p95 18 ms), so **58.8 Hz**. Chrome's `event.interval` reported 100 ms, which is wrong: it is a nominal value, not the delivery rate; use timestamps.
+
+What it means:
+- Nyquist is about 29 Hz. Vibration claims above that are impossible from this phone (checker rule 4 holds).
+- 50 Hz mains hum aliases to about |50 - 58.8| = 8.8 Hz in the vibration spectrum (hypothesis 4); 100 Hz to about 17.6 Hz. The microwave transformer is the likely source; the mic sees the real 50 or 100 Hz.
+- Treadmill roller rotation (roughly 3 to 20 Hz across 3 to 10 km/h, depending on roller size) is inside the range the phone can see.
 
 ## Step 2: Gemma tool calls: GO (after two fixes)
 
