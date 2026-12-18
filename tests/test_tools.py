@@ -69,6 +69,17 @@ async def test_baseline_roundtrip(store, tmp_path):
     assert missing["error"] == "no_baseline"
 
 
+async def test_missing_baseline_error_names_saved_ones(store, tmp_path):
+    # Seen in Sentry: both versions asked for baselines that were never saved ("previous_state",
+    # "fan running"). The error now says which ones exist, or that none do.
+    t = make(store, "v2", tmp_path)
+    none = await t.run("compare_to_baseline", {"label": "previous_state"}, "r1", "c1")
+    assert none["saved_baselines"] == []
+    await t.run("save_baseline", {"label": "fan off"}, "r2", "c1")
+    one = await t.run("compare_to_baseline", {"label": "fan running"}, "r3", "c1")
+    assert (one["error"], one["saved_baselines"]) == ("no_baseline", ["fan off"])
+
+
 async def test_reading_recorded_with_id(store, clock, tmp_path):
     store.push_sound(SoundFeatures(peaks=[(100.0, 2.0)], level_dbfs=-30.0, received_ms=clock.now))
     t = make(store, "v1", tmp_path)

@@ -199,9 +199,10 @@ class Tools:
 
     async def _compare_to_baseline(self, args: dict, reading_id: str, conversation_id: str) -> dict:
         label = self._label(args)
-        base = self._load().get(label)
+        saved = self._load()
+        base = saved.get(label)
         if base is None:
-            return _err("no_baseline", f"no baseline named {label!r}")
+            return {**_err("no_baseline", f"no baseline named {label!r}"), "saved_baselines": sorted(saved)}
         now = self._snapshot()
         bv, nv = base["vibration"], now["vibration"]
         ratios = {}
