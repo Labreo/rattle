@@ -72,6 +72,25 @@ def test_stale(store):
     assert (v.kept, v.reason) == (False, "stale")
 
 
+def test_reading_taken_while_answering_is_fresh(store):
+    # Seen in a Sentry trace: v2 read the fan at 7.8 s, took 31.6 s to answer, and its own
+    # check removed the 11.91 Hz peak as stale. A reading taken after the question was asked
+    # answers that question, however long the model then takes.
+    asked = store.now_ms() - 30_000
+    put(store, taken_ms=store.now_ms() - 24_000)
+    ans = Answer(answer="x", claims=[Claim(text="Peak at 12 Hz", reading_id="r1")], parse_error=None)
+    v = check(ans, store, "c1", asked)[0]
+    assert (v.kept, v.reason) == (True, "ok")
+
+
+def test_reading_from_before_the_question_still_goes_stale(store):
+    asked = store.now_ms() - 10_000
+    put(store, taken_ms=asked - 21_000)
+    ans = Answer(answer="x", claims=[Claim(text="Peak at 12 Hz", reading_id="r1")], parse_error=None)
+    v = check(ans, store, "c1", asked)[0]
+    assert (v.kept, v.reason) == (False, "stale")
+
+
 def test_moved(store):
     put(store, epoch=store.placement_epoch - 1)
     v = verdict(store, "Peak at 12 Hz")

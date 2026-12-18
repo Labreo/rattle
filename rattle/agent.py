@@ -114,6 +114,7 @@ class Agent:
 
     async def _ask(self, question: str, conversation_id: str, history: list[dict]) -> AgentResult:
         started = time.perf_counter()
+        asked_ms = self.store.now_ms()  # readings count as fresh from here, however slow the model is
         tokens_in = tokens_out = tool_errors = 0
         raw: str | None = None
 
@@ -142,7 +143,7 @@ class Agent:
                 ans = parse_answer(raw)
 
             with tracing.tool_span("check_claims", {"claims": len(ans.claims)}) as cs:
-                verdicts = check(ans, self.store, conversation_id, self.store.now_ms())
+                verdicts = check(ans, self.store, conversation_id, asked_ms)
                 cs.set_attribute(
                     "gen_ai.tool.call.result",
                     tracing.as_json([{"text": v.claim.text, "reading_id": v.claim.reading_id, "kept": v.kept, "reason": v.reason} for v in verdicts]),

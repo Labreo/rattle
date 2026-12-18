@@ -164,11 +164,11 @@ def _refs(features: dict, unit: str, before: str, claim: str) -> list[float]:
     return _leaves(features)
 
 
-def _judge(c: Claim, store: ReadingStore, conversation_id: str, now_ms: float) -> Reason:
+def _judge(c: Claim, store: ReadingStore, conversation_id: str, asked_ms: float) -> Reason:
     r = store.get(c.reading_id) if c.reading_id else None
     if r is None or r.conversation_id != conversation_id:
         return "no_evidence"
-    if now_ms - r.taken_ms > config.FRESH_MS:
+    if asked_ms - r.taken_ms > config.FRESH_MS:  # older than FRESH_MS when the question was asked
         return "stale"
     if store.placement_epoch != r.placement_epoch or r.features.get("phone_moved"):
         return "moved"
@@ -213,9 +213,9 @@ def _judge(c: Claim, store: ReadingStore, conversation_id: str, now_ms: float) -
     return "ok"
 
 
-def check(ans: Answer, store: ReadingStore, conversation_id: str, now_ms: float) -> list[Verdict]:
+def check(ans: Answer, store: ReadingStore, conversation_id: str, asked_ms: float) -> list[Verdict]:
     out = []
     for c in ans.claims:
-        reason = _judge(c, store, conversation_id, now_ms)
+        reason = _judge(c, store, conversation_id, asked_ms)
         out.append(Verdict(claim=c, kept=reason in ("ok", "possibly_aliased"), reason=reason))
     return out

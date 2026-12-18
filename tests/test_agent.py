@@ -99,6 +99,18 @@ async def test_tool_then_answer(store, tmp_path, spans):
     assert {"invoke_agent rattle", "execute_tool read_vibration", "execute_tool check_claims"} <= names
 
 
+async def test_slow_answer_keeps_a_reading_taken_for_this_question(clock, store, tmp_path):
+    # Seen in Sentry: v2 read the fan, then took 31.6 s to answer, and check_claims removed its
+    # own 11.91 Hz peak as "stale". Freshness counts from when the question was asked.
+    def slow_answer(messages):
+        clock.now += config.FRESH_MS + 5_000
+        return answer_citing_last_reading()(messages)
+
+    client = FakeClient([lambda _m: response(tool_calls=[tool_call("read_vibration", {"seconds": 3})]), slow_answer])
+    result = await make_agent(store, client, "v2", tmp_path).ask("Is the fan on?", "c1")
+    assert [v.reason for v in result.verdicts] == ["ok"]
+
+
 async def test_v1_shows_unchecked_claims(store, tmp_path):
     result = await make_agent(store, FakeClient([UNCITED]), "v1", tmp_path).ask("Is the fan on?", "c1")
     assert [v.reason for v in result.verdicts] == ["no_evidence"]
