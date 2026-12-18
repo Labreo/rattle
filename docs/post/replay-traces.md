@@ -12,7 +12,7 @@ Model `rattle-gemma4-e2b` on Ollama, MacBook Air M3 8 GB. One conversation per m
 | v2 | How fast is it vibrating? | 2,332 | 15.5 s | 11.91 Hz ok | ea8e5c85356e4c09a9b6c9ec304ded41 |
 | v2 | Is it louder than before? | 2,755 | 11.9 s | 0, 1 tool error | 4a6f834dcfb7409abd85cb14c0a945c7 |
 
-After the freshness fix (commit 6e94162), v2, "Is the fan running?", three fresh conversations:
+After the freshness fix (commit 700ac64), v2, "Is the fan running?", three fresh conversations:
 
 | Latency | Claims | Trace |
 |---|---|---|
