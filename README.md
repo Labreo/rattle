@@ -38,10 +38,10 @@ SENTRY_ORG=<your-org-slug>
 
 ## Run
 
-Replay a recorded fan session, no phone needed:
+Replay a generated 12 Hz test signal, no phone needed. It is synthetic, not a recording of a real machine:
 
 ```bash
-uv run python -m rattle.server --replay runs/synthetic-fan.jsonl --port 8765
+uv run python -m rattle.server --replay examples/generated-12hz-signal.jsonl --port 8765
 ```
 
 Open `http://localhost:8765`, pick v1 or v2, and ask a question.
@@ -57,12 +57,12 @@ On the phone, open `http://<mac-ip>:8765/phone`. Motion sensors need a secure or
 ## Evaluate
 
 ```bash
-uv run python -m eval.run_eval --mode v1 --out eval/results/v1-<date>.jsonl
-uv run python -m eval.run_eval --mode v2 --out eval/results/v2-<date>.jsonl
+uv run python -m eval.run_eval --mode v1 --machine treadmill --out eval/results/v1-<date>.jsonl
+uv run python -m eval.run_eval --mode v2 --machine treadmill --out eval/results/v2-<date>.jsonl
 uv run python -m eval.summarize eval/results/v1-*.jsonl eval/results/v2-*.jsonl
 ```
 
-The question set in `eval/questions.yaml` is locked in its own commit before any run.
+The question set in `eval/questions.yaml` is locked in its own commit before any run. `--machine` runs one machine's questions (`microwave` or `treadmill`); leave it out to run all 30. Results from the real machines are not in yet.
 
 ## Tests
 
