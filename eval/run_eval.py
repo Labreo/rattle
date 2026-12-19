@@ -7,6 +7,8 @@ Start the server first (live phone or --replay), then:
 import argparse
 import hashlib
 import json
+import sys
+import termios
 import urllib.error
 import urllib.request
 import uuid
@@ -69,6 +71,13 @@ def http_ask(base_url: str) -> Callable[[str, str, str], dict]:
     return ask
 
 
+def typed_answer(text: str) -> str:
+    """input(), but keys pressed before the prompt appeared don't count as the answer."""
+    if sys.stdin.isatty():
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+    return input(text)
+
+
 _SETUP_TEXT = {
     "none": "Leave the phone where it is.",
     "move_phone_before": "Lift the phone and put it down somewhere else on the machine.",
@@ -118,7 +127,7 @@ def main() -> None:
     args = p.parse_args()
     sha = hashlib.sha256(args.questions.read_bytes()).hexdigest()[:12]
     questions = only_machine(load_questions(args.questions), args.machine)
-    run(questions, http_ask(args.server), input, args.out, args.mode, sha)
+    run(questions, http_ask(args.server), typed_answer, args.out, args.mode, sha)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,9 @@
 import json
+import os
+import pty
+import subprocess
+import sys
+import time
 
 import pytest
 
@@ -86,3 +91,31 @@ def test_only_machine_refuses_a_followup_of_another_machine():
     qs = [{"id": "a", "machine": "x", "followup_of": None}, {"id": "b", "machine": "y", "followup_of": "a"}]
     with pytest.raises(ValueError, match="follows"):
         only_machine(qs, "y")
+
+
+def test_typed_answer_ignores_keys_pressed_before_the_prompt():
+    # On the real treadmill run, return pressed while the model was thinking was taken as a blank grade.
+    code = (
+        "import time\nfrom eval.run_eval import typed_answer\n"
+        "print('thinking', flush=True)\ntime.sleep(0.6)\nprint('got=' + repr(typed_answer('grade? ')) + ';')\n"
+    )
+    master, slave = pty.openpty()
+    child = subprocess.Popen([sys.executable, "-c", code], stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    os.close(slave)
+    out = b""
+
+    def read_until(text):
+        nonlocal out
+        while text not in out:
+            chunk = os.read(child.stdout.fileno(), 1024)
+            assert chunk, out.decode()
+            out += chunk
+
+    read_until(b"thinking")
+    os.write(master, b"\n\n")
+    time.sleep(1)
+    os.write(master, b"y\n")
+    read_until(b";")
+    child.wait(timeout=5)
+    os.close(master)
+    assert b"got='y'" in out
