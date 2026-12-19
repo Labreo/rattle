@@ -1,3 +1,8 @@
+import socket
+import threading
+import time
+
+import uvicorn
 from fastapi.testclient import TestClient
 
 from rattle.agent import AgentResult
@@ -132,3 +137,26 @@ def test_failed_warmup_does_not_stop_the_server(clock):
     store = ReadingStore(clock)
     with TestClient(create_app(store, {"v1": FakeAgent(), "v2": FakeAgent()}, warm=warm)) as client:
         assert client.get("/status").status_code == 200
+
+
+def test_phone_ws_opens_on_a_real_server(clock):
+    # TestClient fakes the socket, so it passes even when uvicorn has no WebSocket library
+    # and answers every phone with 404.
+    store = ReadingStore(clock)
+    server = uvicorn.Server(uvicorn.Config(create_app(store, {}), host="127.0.0.1", port=0, log_level="error"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.time() + 10
+        while not server.started and time.time() < deadline:
+            time.sleep(0.02)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as s:
+            s.sendall(
+                b"GET /ws/phone HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+            )
+            assert s.recv(1024).startswith(b"HTTP/1.1 101")
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)
