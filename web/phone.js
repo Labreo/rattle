@@ -10,6 +10,17 @@ let gravity = null;
 let sampleTimes = [];
 let wakeLock = null;
 
+function problem(text) {
+  $("problem").textContent = text;
+  $("problem").hidden = !text;
+}
+
+// Chrome gives a plain http page no motion events and no microphone, without any error.
+if (!window.isSecureContext) {
+  problem(`Chrome is blocking the sensors on this address. Open chrome://flags/#unsafely-treat-insecure-origin-as-secure, add ${location.origin}, choose Enabled, tap Relaunch, then open this page again.`);
+  $("start").disabled = true;
+}
+
 function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws/phone`);
@@ -63,6 +74,9 @@ $("start").onclick = async () => {
     sampleTimes = sampleTimes.filter((t) => t >= cutoff);
     $("rate").textContent = sampleTimes.length;
   }, 500);
+  setTimeout(() => {
+    if (!gravity) problem("No motion readings from this phone. In Chrome, check Settings, Site settings, Motion sensors, then reload.");
+  }, 3000);
   setInterval(pollStatus, 1000);
 };
 
@@ -78,9 +92,15 @@ async function pollStatus() {
 }
 
 $("mic").onclick = async () => {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  });
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+  } catch (err) {
+    problem(`Microphone did not start: ${err.name}. Allow it for this page, then tap again.`);
+    return;
+  }
   const ctx = new AudioContext();
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 16384; // about 2.9 Hz per bin at 48 kHz, fine enough for the aliasing check
