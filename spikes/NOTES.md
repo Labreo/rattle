@@ -85,3 +85,19 @@ Open for Task 9 (tune before locking `eval/questions.yaml`):
 - The open question above came true: v2 was too cautious. On "Is the treadmill running?" (off, then 3 km/h) it said "I cannot determine if the treadmill is running" both times. On "Is it still running?" (tm-09, trace 0976bc87) it called only phone_status and answered "The phone is currently placed on the machine" without measuring. v1 answered all three correctly.
 - **Fix, 2026-12-21, before any microwave run:** (1) read_vibration in v2 returns `vibration_detected`, decided by code: per-axis RMS ≥ 0.02 m/s² (`config.VIBRATION_RMS`). Chrome rounds motion to 0.1 m/s² steps, so a still phone reads a constant or flickers one step. On the treadmill recording, 3 s windows: running 296 of 296 detected (lowest 0.041), off 139 of 140 not detected (one at 0.070). (2) If a v2 answer arrives with no read_vibration, read_sound or compare_to_baseline call in its turn, the agent sends it back once to measure; the agent span records `rattle.sent_back_to_measure`. (3) Prompt rule 6: answer "is it running" from `vibration_detected` and the sound level.
 - The microwave questions (mw-01 to mw-15, never run) are the held-out check: v2 before the fix (commit 1efd40f) against v2 after.
+
+## Microwave run (2026-12-21): what the grades mean, and a second measure fixed before round 2
+
+- The runner asks "Does this agree with the real state?". Kanak graded all 15 round-one answers `y`. An answer such as
+  "I do not have information about whether the microwave is running" does not contradict the state, so `y` is a fair
+  reply to that prompt. The grades stay as given.
+- Agreement therefore cannot show dodged questions. A stricter reading ("a dodge counts as n") was suggested in chat
+  but never matched the prompt, so it is not used.
+- Second measure, written after round one and before any round-two answer: **direct answers** on the four questions that
+  the sensors can answer with yes or no (mw-01, mw-02, mw-06, mw-15).
+  - Direct = the answer text says the machine is running or not running, or that vibration is or is not detected.
+  - Anything else (no information, phone placement, "vibration was measured") is not direct.
+  - Round one (v2 at 1efd40f): 0 of 4.
+- Also reported: how many of the 15 turns contain no `read_vibration`, `read_sound` or `compare_to_baseline` call,
+  counted from the traces.
+- The post quotes all four answers word for word for both rounds, so readers can judge for themselves.
