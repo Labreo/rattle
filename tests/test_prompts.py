@@ -28,3 +28,9 @@ def test_v2_says_phone_status_is_not_a_reading():
     # Live run: the model cited "phone_status" as a reading_id; status has no reading, so
     # every such claim was removed as no_evidence.
     assert "phone_status has no reading_id" in SYSTEM_V2
+
+
+def test_v2_answers_running_from_vibration_detected():
+    # Treadmill run: v2 said "I cannot determine if the treadmill is running" with a clear reading.
+    assert "vibration_detected" in SYSTEM_V2
+    assert "vibration_detected" not in SYSTEM_V1

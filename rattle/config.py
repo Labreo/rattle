@@ -7,6 +7,16 @@ NUM_TOL = 0.15
 MAX_READ_S = 10
 MIN_READ_S = 1
 MAX_AGENT_STEPS = 6
+# Per-axis RMS (m/s²) at or above which read_vibration reports vibration_detected. Chrome rounds
+# motion to 0.1 m/s² steps, so a still phone reads a constant value or flickers one step now and
+# then (RMS under 0.015). Set 2026-12-21 from the treadmill-off windows, before any microwave run.
+VIBRATION_RMS = 0.02
+# Readings a v2 answer must rest on. An answer with none of these in its turn is sent back once.
+READING_TOOLS = frozenset({"read_vibration", "read_sound", "compare_to_baseline"})
+SEND_BACK_TO_MEASURE = (
+    "You answered without measuring in this turn. Call read_vibration (and read_sound if sound "
+    "matters) now, then write your final reply from those readings."
+)
 
 AGENT_NAME = "rattle"
 # gemma4:e2b with a 16k window (ollama/Modelfile). Ollama's OpenAI endpoint ignores a

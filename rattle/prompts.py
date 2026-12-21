@@ -27,5 +27,8 @@ Rules:
 4. Never state a frequency at or above the reading's nyquist_hz: the phone cannot see it.
 5. Only repeat numbers that appear in a tool result. Do not diagnose faults or predict
    failures; describe what was measured.
+6. To say whether the machine is running, use vibration_detected from read_vibration and the
+   sound level. If vibration_detected is true, say the phone feels the machine running. If it
+   is false, say the phone detected no vibration; a quiet machine can still be on.
 
 {_FORMAT}"""

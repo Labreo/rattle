@@ -148,3 +148,32 @@ async def test_compare_records_baseline_values(clock, tmp_path):
     f = s.get("r").features
     assert f["level_change_db"] == 5.0
     assert f["peaks_hz_baseline"][0][0] == pytest.approx(12, abs=0.5)
+
+
+def _still_store(clock, flicker_every=0):
+    # Chrome rounds motion to 0.1 m/s² steps, so a still phone reads a constant value with,
+    # at most, an occasional one-step flicker.
+    rows = []
+    for i in range(300):
+        z = 9.8 + (0.1 if flicker_every and i % flicker_every == 0 else 0.0)
+        rows.append([i * 1000 / 60, 0.0, 0.0, z, 0.0, 0.0, 9.8])
+    s = ReadingStore(clock)
+    s.push_accel(rows)
+    s.set_placement()
+    return s
+
+
+async def test_v2_says_whether_vibration_was_detected(store, clock, tmp_path):
+    # Treadmill run, tm-01/tm-02: v2 had the RMS but answered "I cannot determine if the
+    # treadmill is running" both when it was off and at 3 km/h. The code now makes that call.
+    running = await make(store, "v2", tmp_path).run("read_vibration", {"seconds": 3}, "r1", "c1")
+    assert running["vibration_detected"] is True
+    still = await make(_still_store(clock), "v2", tmp_path).run("read_vibration", {"seconds": 3}, "r2", "c1")
+    assert still["vibration_detected"] is False
+    flicker = await make(_still_store(clock, flicker_every=60), "v2", tmp_path).run("read_vibration", {"seconds": 3}, "r3", "c1")
+    assert flicker["vibration_detected"] is False
+
+
+async def test_v1_gets_no_vibration_verdict(store, tmp_path):
+    r = await make(store, "v1", tmp_path).run("read_vibration", {"seconds": 3}, "r1", "c1")
+    assert "vibration_detected" not in r

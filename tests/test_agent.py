@@ -150,8 +150,9 @@ async def test_step_limit(store, tmp_path):
 
 
 async def test_conversation_history_kept(store, tmp_path):
+    # v1: one model call per question, so calls[n] is question n (v2 may send the model back).
     client = FakeClient([UNCITED])
-    agent = make_agent(store, client, "v2", tmp_path)
+    agent = make_agent(store, client, "v1", tmp_path)
     await agent.ask("Is the fan on?", "c1")
     await agent.ask("And now?", "c1")
     contents = [m.get("content") for m in client.calls[1]]
@@ -189,7 +190,7 @@ async def test_concurrent_asks_on_one_conversation_take_turns(store, tmp_path):
 
     client = SlowClient([UNCITED])
     client.chat.completions.create = client._create
-    agent = make_agent(store, client, "v2", tmp_path)
+    agent = make_agent(store, client, "v1", tmp_path)  # one call per question
     await asyncio.gather(agent.ask("First?", "c1"), agent.ask("Second?", "c1"))
     assert [m["role"] for m in client.calls[-1]] == ["system", "user", "assistant", "user"]
 
@@ -224,3 +225,44 @@ async def test_prompt_over_context_fails_loudly(store, tmp_path, spans, monkeypa
     assert [m["role"] for m in agent._history["c1"]] == ["system"]  # the turn was rolled back
     run = [s for s in spans() if s["name"] == "invoke_agent rattle"][0]
     assert (run["status"], run["error.type"]) == ("error", "context_overflow")
+
+
+def _answer(text):
+    return lambda _m: response(content=json.dumps({"answer": text, "claims": []}))
+
+
+async def test_v2_sends_the_model_back_to_measure_when_it_answers_without_a_reading(store, tmp_path, spans):
+    # Treadmill run, tm-09 (trace 0976bc87): asked "Is it still running?", v2 called only
+    # phone_status and answered "The phone is currently placed on the machine." It never measured.
+    client = FakeClient([
+        lambda _m: response(tool_calls=[tool_call("phone_status", {})]),
+        _answer("The phone is currently placed on the machine."),
+        lambda _m: response(tool_calls=[tool_call("read_vibration", {"seconds": 3}, "call_2")]),
+        answer_citing_last_reading(),
+    ])
+    result = await make_agent(store, client, "v2", tmp_path).ask("Is it still running?", "c1")
+    assert [v.reason for v in result.verdicts] == ["ok"]
+    assert len(client.calls) == 4
+    nudge = client.calls[2][-1]
+    assert nudge["role"] == "user" and "read_vibration" in nudge["content"]
+    agent_span = [s for s in spans() if s["name"] == "invoke_agent rattle"][0]
+    assert agent_span["rattle.sent_back_to_measure"] is True
+
+
+async def test_v2_sends_the_model_back_only_once(store, tmp_path):
+    client = FakeClient([_answer("I cannot tell.")])
+    result = await make_agent(store, client, "v2", tmp_path).ask("Is it running?", "c1")
+    assert len(client.calls) == 2
+    assert result.answer == "I cannot tell."
+
+
+async def test_v2_does_not_send_back_after_a_reading(store, tmp_path):
+    client = FakeClient([lambda _m: response(tool_calls=[tool_call("read_sound", {"seconds": 1})]), _answer("Quiet.")])
+    await make_agent(store, client, "v2", tmp_path).ask("How loud is it?", "c1")
+    assert len(client.calls) == 2
+
+
+async def test_v1_is_never_sent_back(store, tmp_path):
+    client = FakeClient([_answer("It's fine.")])
+    await make_agent(store, client, "v1", tmp_path).ask("Is it running?", "c1")
+    assert len(client.calls) == 1

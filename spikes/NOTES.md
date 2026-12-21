@@ -78,3 +78,10 @@ Open for Task 9 (tune before locking `eval/questions.yaml`):
 - Re-ran `spikes.gemma_tools --model rattle-gemma4-e2b --prompt real --think off`: still **10/10** tool calls, median 0.5 s; the first call took 29.1 s because it loaded the model, the cold start the warm-up removes.
 - Still open, needs the real machines: whether v2 stays too cautious ("I cannot tell if the fan is running" with a clear peak).
 - The release field shows the git commit automatically.
+
+## Treadmill run (2026-12-19) and the fix (2026-12-21)
+
+- Locked treadmill questions, real Pixel 8a on a running treadmill, 15 per version. v2 cut mean prompt tokens from 4,687 to 1,971, had no failed request (v1: one context overflow) and no unparseable reply (v1: 4).
+- The open question above came true: v2 was too cautious. On "Is the treadmill running?" (off, then 3 km/h) it said "I cannot determine if the treadmill is running" both times. On "Is it still running?" (tm-09, trace 0976bc87) it called only phone_status and answered "The phone is currently placed on the machine" without measuring. v1 answered all three correctly.
+- **Fix, 2026-12-21, before any microwave run:** (1) read_vibration in v2 returns `vibration_detected`, decided by code: per-axis RMS ≥ 0.02 m/s² (`config.VIBRATION_RMS`). Chrome rounds motion to 0.1 m/s² steps, so a still phone reads a constant or flickers one step. On the treadmill recording, 3 s windows: running 296 of 296 detected (lowest 0.041), off 139 of 140 not detected (one at 0.070). (2) If a v2 answer arrives with no read_vibration, read_sound or compare_to_baseline call in its turn, the agent sends it back once to measure; the agent span records `rattle.sent_back_to_measure`. (3) Prompt rule 6: answer "is it running" from `vibration_detected` and the sound level.
+- The microwave questions (mw-01 to mw-15, never run) are the held-out check: v2 before the fix (commit 1efd40f) against v2 after.

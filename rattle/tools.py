@@ -104,6 +104,8 @@ class Tools:
             "peaks_hz": [[_r(hz), _r(m, 3)] for hz, m in f.peaks],
             "rms": [_r(v, 4) for v in f.rms],
             "crest": _r(f.crest),
+            # The code decides this, not the model: one plain yes/no per reading.
+            "vibration_detected": max(f.rms) >= config.VIBRATION_RMS,
             "n": f.n,
             "seconds": seconds,
             "phone_moved": self.store.moved(),

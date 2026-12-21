@@ -117,6 +117,7 @@ class Agent:
         asked_ms = self.store.now_ms()  # readings count as fresh from here, however slow the model is
         tokens_in = tokens_out = tool_errors = 0
         raw: str | None = None
+        measured = sent_back = False
 
         with tracing.agent_span(question, self.model, self.mode) as span:
             for _ in range(config.MAX_AGENT_STEPS):
@@ -130,9 +131,15 @@ class Agent:
                 msg = resp.choices[0].message
                 history.append(_assistant_message(msg))
                 if not msg.tool_calls:
+                    if self.mode == "v2" and not measured and not sent_back:
+                        # Treadmill run tm-09: v2 answered after phone_status alone. Ask once.
+                        sent_back = True
+                        history.append({"role": "user", "content": config.SEND_BACK_TO_MEASURE})
+                        continue
                     raw = msg.content or ""
                     break
                 for tc in msg.tool_calls:
+                    measured |= tc.function.name in config.READING_TOOLS
                     result, failed = await self._run_tool(tc, conversation_id)
                     tool_errors += failed
                     history.append({"role": "tool", "tool_call_id": tc.id, "content": tracing.as_json(result)})
@@ -158,6 +165,7 @@ class Agent:
             span.set_attribute("rattle.claims.total", len(verdicts))
             span.set_attribute("rattle.claims.removed", removed)
             span.set_attribute("rattle.tool_errors", tool_errors)
+            span.set_attribute("rattle.sent_back_to_measure", sent_back)
             if ans.parse_error:
                 span.set_attribute("rattle.parse_error", ans.parse_error)
             trace_id = getattr(span, "trace_id", None) or ""
