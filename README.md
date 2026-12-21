@@ -72,6 +72,10 @@ The question set in `eval/questions.yaml` is locked in its own commit before any
 | p50 / p95 latency | 8.5 s / 61.5 s | 12.1 s / 24.0 s | 11.4 s / 14.8 s | 11.9 s / 17.3 s |
 | Mean input tokens | 4,687 | 1,971 | 1,914 | 2,187 |
 
+### Known limit: a still treadmill can read as running
+
+`vibration_detected` is true when the strongest axis reaches 0.02 m/s² RMS. That held on the microwave. When the treadmill recording was replayed through the fixed agent (`eval/replay_session.py`), it said "running" in all three cases where the treadmill was off, and was right once at 3 km/h. Chrome rounds motion to 0.1 m/s² steps, so a still phone can flicker between two steps at about 0.05 RMS, close to the 0.054 of a treadmill at 3 km/h. The sound level did separate the two (-53 against -38 dBFS). Answers are in `eval/results/v2after-treadmill-replay-2026-12-22.jsonl`. The phone recording itself is not in this repo, so that replay can't be re-run from here.
+
 ## Tests
 
 ```bash
