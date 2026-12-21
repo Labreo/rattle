@@ -91,7 +91,7 @@ Open for Task 9 (tune before locking `eval/questions.yaml`):
 - The runner asks "Does this agree with the real state?". Kanak graded all 15 round-one answers `y`. An answer such as
   "I do not have information about whether the microwave is running" does not contradict the state, so `y` is a fair
   reply to that prompt. The grades stay as given.
-- Agreement therefore cannot show dodged questions. A stricter reading ("a dodge counts as n") was suggested in chat
+- Agreement therefore cannot show dodged questions. A stricter reading ("a dodge counts as n") was considered
   but never matched the prompt, so it is not used.
 - Second measure, written after round one and before any round-two answer: **direct answers** on the four questions that
   the sensors can answer with yes or no (mw-01, mw-02, mw-06, mw-15).
@@ -124,3 +124,5 @@ What the fix made worse or left open:
 - mw-04 asks for the phone to be moved. The accelerometer shows no clear move before the answer in either round, so
   move detection is still untested on a real machine. The check uses tilt, so a flat slide could be missed.
 - One run per round, one microwave, one grader who knew which round was which.
+
+Commit ids in these notes come from the private working repo. In the public repo, 1efd40f is 72ad2bb, 615db12 is df76db8 and 206e7a5 is 20e24f6.
