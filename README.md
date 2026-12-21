@@ -6,7 +6,7 @@ Everything is traced with [Sentry Agent Tracing](https://docs.sentry.io/product/
 
 Two modes run side by side:
 - **v1 (naive):** the tool returns raw samples and the model does the maths.
-- **v2 (checked):** the tool returns computed features (top peaks in Hz, RMS, sound level), and `check_claims` drops claims that are stale, uncited, above the Nyquist limit, or don't match the reading.
+- **v2 (checked):** the tool returns computed features (top peaks in Hz, RMS, sound level), and `check_claims` drops claims that are stale, uncited, above the Nyquist limit, or don't match the reading. An answer that rests on no reading is sent back once to measure. Each send-back or removed claim opens a Sentry issue linked to its trace.
 
 No medical, safety or repair advice: Rattle reports what the sensors measured, nothing more.
 
@@ -62,7 +62,15 @@ uv run python -m eval.run_eval --mode v2 --machine treadmill --out eval/results/
 uv run python -m eval.summarize eval/results/v1-*.jsonl eval/results/v2-*.jsonl
 ```
 
-The question set in `eval/questions.yaml` is locked in its own commit before any run. `--machine` runs one machine's questions (`microwave` or `treadmill`); leave it out to run all 30. Results from the real machines are not in yet.
+The question set in `eval/questions.yaml` is locked in its own commit before any run. `--machine` runs one machine's questions (`microwave` or `treadmill`); leave it out to run all 30. Results from a real treadmill (Dec 19, 2026) and microwave (Dec 21, 2026) are in `eval/results/`, and `spikes/NOTES.md` says how each round was run and what went wrong:
+
+| | Treadmill v1 | Treadmill v2 | Microwave v2 before the fix | Microwave v2 after the fix |
+|---|---|---|---|---|
+| Answered | 14 of 15 | 15 of 15 | 15 of 15 | 15 of 15 |
+| Answers that make claims, all backed by a reading | 43% | 73% | 87% | 100% |
+| Direct answers on the 4 microwave yes/no questions | | | 0 of 4 | 4 of 4 |
+| p50 / p95 latency | 8.5 s / 61.5 s | 12.1 s / 24.0 s | 11.4 s / 14.8 s | 11.9 s / 17.3 s |
+| Mean input tokens | 4,687 | 1,971 | 1,914 | 2,187 |
 
 ## Tests
 
