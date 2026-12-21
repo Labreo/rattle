@@ -101,3 +101,26 @@ Open for Task 9 (tune before locking `eval/questions.yaml`):
 - Also reported: how many of the 15 turns contain no `read_vibration`, `read_sound` or `compare_to_baseline` call,
   counted from the traces.
 - The post quotes all four answers word for word for both rounds, so readers can judge for themselves.
+
+## Microwave results (2026-12-21), one run of 15 questions per round
+
+| Measure | Before (1efd40f) | After (206e7a5 code) |
+|---|---|---|
+| Direct answers on mw-01, 02, 06, 15 | 0 of 4 | 4 of 4 |
+| Turns that ended with no reading | 2 (mw-06, mw-10) | 0 |
+| Turns sent back to measure, each raised as a Sentry issue | not in this version | 1 (mw-10, RATTLE-4) |
+| Kanak's grade, "agrees with the real state" | 15 of 15 | 14 of 15 |
+| Mean input tokens | 1,914 | 2,187 |
+| p50 / p95 latency | 11.4 s / 14.8 s | 11.9 s / 17.3 s |
+
+What the fix made worse or left open:
+- mw-07, 09, 10 and 11 (turntable, heating pattern, on/off periods, full power): before, the answers said "I cannot tell"
+  or "I do not have information". After, they report vibration and never say the question can't be answered. Likely cause:
+  prompt rule 6 pushes the vibration sentence into questions it doesn't fit. Not fixed; the post reports it.
+- mw-14 is the one `n`. The microwave stopped at about 19:02:00, around when the sound was read: -37.3 dBFS with a
+  2,047.9 Hz peak. The peak may be the end-of-cycle beep (a guess). The label still said "running".
+- mw-10 read vibration first and sound 5 s later, and the microwave went quiet in between. So one answer mixes "felt the
+  machine running" with a silent -49.6 dBFS. Tools run one after the other.
+- mw-04 asks for the phone to be moved. The accelerometer shows no clear move before the answer in either round, so
+  move detection is still untested on a real machine. The check uses tilt, so a flat slide could be missed.
+- One run per round, one microwave, one grader who knew which round was which.
