@@ -38,6 +38,15 @@ def _assistant_message(msg) -> dict:
     return out
 
 
+def _raise_issue(message: str, fingerprint: list[str], **tags: str) -> None:
+    """A Sentry issue for a failure the code caught, grouped by fingerprint, linked to this trace."""
+    with sentry_sdk.new_scope() as scope:
+        scope.fingerprint = fingerprint
+        for k, v in tags.items():
+            scope.set_tag(k, v)
+        sentry_sdk.capture_message(message, level="warning")
+
+
 class ContextOverflow(RuntimeError):
     """The prompt would not fit the model's window; Ollama would truncate it silently."""
 
@@ -134,6 +143,7 @@ class Agent:
                     if self.mode == "v2" and not measured and not sent_back:
                         # Treadmill run tm-09: v2 answered after phone_status alone. Ask once.
                         sent_back = True
+                        _raise_issue("Agent answered without measuring; sent back to measure", ["sent-back-to-measure"], mode=self.mode)
                         history.append({"role": "user", "content": config.SEND_BACK_TO_MEASURE})
                         continue
                     raw = msg.content or ""
@@ -156,6 +166,9 @@ class Agent:
                     tracing.as_json([{"text": v.claim.text, "reading_id": v.claim.reading_id, "kept": v.kept, "reason": v.reason} for v in verdicts]),
                 )
             removed = sum(not v.kept for v in verdicts)
+            for v in verdicts:
+                if not v.kept:
+                    _raise_issue(f"Claim removed: {v.reason}", ["claim-removed", v.reason], mode=self.mode, claim=v.claim.text[:200])
             shown = [v.claim for v in verdicts if v.kept] if self.mode == "v2" else list(ans.claims)
 
             span.set_attribute("gen_ai.usage.input_tokens", tokens_in)

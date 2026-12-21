@@ -14,16 +14,20 @@ from tests.conftest import no_sleep
 
 class Capture(Transport):
     spans: list[dict] = []
+    events: list[dict] = []
 
     def capture_envelope(self, envelope):
         for item in envelope.items:
             if item.type == "span" and item.payload.json:
                 Capture.spans.extend(item.payload.json["items"])
+            if item.type == "event" and item.payload.json:
+                Capture.events.append(item.payload.json)
 
 
 @pytest.fixture
 def spans():
     Capture.spans = []
+    Capture.events = []
     sentry_sdk.init(dsn="https://k@o1.ingest.sentry.io/1", transport=Capture, traces_sample_rate=1.0)
 
     def collect():
@@ -266,3 +270,25 @@ async def test_v1_is_never_sent_back(store, tmp_path):
     client = FakeClient([_answer("It's fine.")])
     await make_agent(store, client, "v1", tmp_path).ask("Is it running?", "c1")
     assert len(client.calls) == 1
+
+
+def issues():
+    sentry_sdk.flush()
+    return [(e.get("message") or e.get("logentry", {}).get("message"), e["level"], e.get("fingerprint")) for e in Capture.events]
+
+
+async def test_sending_back_to_measure_raises_a_sentry_issue(store, tmp_path, spans):
+    client = FakeClient([_answer("I cannot tell."), lambda _m: response(tool_calls=[tool_call("read_vibration", {"seconds": 3})]), answer_citing_last_reading()])
+    await make_agent(store, client, "v2", tmp_path).ask("Is it running?", "c1")
+    assert ("Agent answered without measuring; sent back to measure", "warning", ["sent-back-to-measure"]) in issues()
+
+
+async def test_each_removed_claim_raises_a_sentry_issue_grouped_by_reason(store, tmp_path, spans):
+    await make_agent(store, FakeClient([UNCITED]), "v1", tmp_path).ask("Is the fan on?", "c1")
+    assert ("Claim removed: no_evidence", "warning", ["claim-removed", "no_evidence"]) in issues()
+
+
+async def test_a_clean_answer_raises_no_issue(store, tmp_path, spans):
+    client = FakeClient([lambda _m: response(tool_calls=[tool_call("read_vibration", {"seconds": 3})]), answer_citing_last_reading()])
+    await make_agent(store, client, "v2", tmp_path).ask("Is the fan on?", "c1")
+    assert issues() == []
