@@ -1,0 +1,72 @@
+{
+  "recording": "runs/microwave-after.jsonl",
+  "span_s": [
+    8.52,
+    13.52
+  ],
+  "updates_in_window": [
+    {
+      "t_s": 8.54,
+      "level_dbfs": -13.4,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 9.12,
+      "level_dbfs": -14.8,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 9.58,
+      "level_dbfs": -13.3,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 10.09,
+      "level_dbfs": -14.5,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 10.5,
+      "level_dbfs": -13.6,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 11.01,
+      "level_dbfs": -14.8,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 11.51,
+      "level_dbfs": -49.6,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 12.0,
+      "level_dbfs": -49.5,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 12.62,
+      "level_dbfs": -49.6,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 12.99,
+      "level_dbfs": -48.8,
+      "top_peak_hz": 2047.9
+    },
+    {
+      "t_s": 13.5,
+      "level_dbfs": -49.6,
+      "top_peak_hz": 2047.9
+    }
+  ],
+  "old_last_update": {
+    "level_dbfs": -49.6,
+    "top_peak_hz": 2047.9
+  },
+  "new_loudest_in_window": {
+    "level_dbfs": -13.3,
+    "top_peak_hz": 2047.9
+  }
+}

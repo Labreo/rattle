@@ -76,6 +76,10 @@ The question set in `eval/questions.yaml` is locked in its own commit before any
 
 `vibration_detected` is true when the strongest axis reaches 0.02 m/s² RMS. That held on the microwave. When the treadmill recording was replayed through the fixed agent (`eval/replay_session.py`), it said "running" in all three cases where the treadmill was off, and was right once at 3 km/h. Chrome rounds motion to 0.1 m/s² steps, so a still phone can flicker between two steps at about 0.05 RMS, close to the 0.054 of a treadmill at 3 km/h. The sound level did separate the two (-53 against -38 dBFS). Answers are in `eval/results/v2after-treadmill-replay-2026-12-22.jsonl`. The phone recording itself is not in this repo, so that replay can't be re-run from here.
 
+### Fixed after the runs: `read_sound` kept only the last update
+
+`read_sound` used to wait for its window and return the last sound update the phone sent, so a beep that ended before the window did was missed. It now returns the loudest update in the window. Replaying the phone's recording of the caught microwave trace through the sound tool alone (`eval/sound_window_replay.py`), the old tool returned -49.6 dBFS and the fixed one returns -13.3 dBFS, the 2,048 Hz beep. Output is in `eval/results/sound-window-replay-2026-12-22.json`. The microwave results above were measured before this fix. The two sensors are still read one after the other.
+
 ## Tests
 
 ```bash

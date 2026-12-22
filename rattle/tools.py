@@ -6,7 +6,7 @@ from typing import Awaitable, Callable, Literal
 
 from rattle import config
 from rattle.features import vibration_features
-from rattle.models import EmptyWindow, Reading
+from rattle.models import EmptyWindow, Reading, SoundFeatures
 from rattle.readings import ReadingStore
 
 
@@ -113,8 +113,7 @@ class Tools:
         samples = [[_r(t, 1), _r(x, 3), _r(y, 3), _r(z, 3)] for t, x, y, z in zip(w.t_ms, w.x, w.y, w.z)]
         return features, samples
 
-    def _sound_features(self, max_age_ms: float) -> dict:
-        s = self.store.latest_sound(max_age_ms)
+    def _sound_features(self, s: SoundFeatures) -> dict:
         return {
             "peaks_hz": [[_r(hz), _r(m, 3)] for hz, m in s.peaks],
             "level_dbfs": _r(s.level_dbfs, 1),
@@ -160,7 +159,7 @@ class Tools:
     async def _read_sound(self, args: dict, reading_id: str, conversation_id: str) -> dict:
         seconds = self._seconds(args)
         await self._sleep(seconds)
-        features = self._sound_features(max_age_ms=seconds * 1000 + 1000)
+        features = self._sound_features(self.store.loudest_sound(seconds))
         received = features.pop("received_ms")
         self._record(reading_id, "sound", conversation_id, features, received)
         return {"reading_id": reading_id, "age_ms": _r(self.store.now_ms() - received, 0), **features}
@@ -181,7 +180,7 @@ class Tools:
     def _snapshot(self) -> dict:
         snap = {"vibration": self._vib_features(5)[0]}
         try:
-            snap["sound"] = self._sound_features(max_age_ms=5_000)
+            snap["sound"] = self._sound_features(self.store.latest_sound(max_age_ms=5_000))
             snap["sound"].pop("received_ms")
         except EmptyWindow:
             snap["sound"] = None

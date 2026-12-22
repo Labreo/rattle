@@ -177,3 +177,20 @@ async def test_v2_says_whether_vibration_was_detected(store, clock, tmp_path):
 async def test_v1_gets_no_vibration_verdict(store, tmp_path):
     r = await make(store, "v1", tmp_path).run("read_vibration", {"seconds": 3}, "r1", "c1")
     assert "vibration_detected" not in r
+
+
+async def test_read_sound_keeps_the_loudest_update_in_its_window(clock, tmp_path):
+    # Seen in a Sentry trace lined up with the phone recording: the microwave's 2,048 Hz beep
+    # filled most of a 5-second read_sound window, but the tool returned only the last update,
+    # sent after the beep had ended, and reported a quiet kitchen.
+    s = ReadingStore(clock)
+    s.push_sound(SoundFeatures(peaks=[(60.0, 9.0)], level_dbfs=-10.0, received_ms=clock.now - 6_000))
+    s.push_sound(SoundFeatures(peaks=[(2048.0, 5.0)], level_dbfs=-20.0, received_ms=clock.now - 4_000))
+    s.push_sound(SoundFeatures(peaks=[(2048.0, 4.0)], level_dbfs=-22.0, received_ms=clock.now - 3_500))
+    s.push_sound(SoundFeatures(peaks=[(300.0, 0.1)], level_dbfs=-50.0, received_ms=clock.now - 500))
+    s.push_sound(SoundFeatures(peaks=[(310.0, 0.1)], level_dbfs=-49.6, received_ms=clock.now))
+    r = await make(s, "v2", tmp_path).run("read_sound", {"seconds": 5}, "rs", "c1")
+    # The -10 dBFS update is older than the window and must not count.
+    assert r["level_dbfs"] == -20.0
+    assert r["peaks_hz"][0][0] == 2048.0
+    assert s.get("rs").features["level_dbfs"] == -20.0

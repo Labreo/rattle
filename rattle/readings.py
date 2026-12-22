@@ -21,7 +21,8 @@ class ReadingStore:
         self._clock = clock
         self._accel: deque[list[float]] = deque(maxlen=config.ACCEL_BUFFER_S * 200)
         self._last_accel_ms: float | None = None
-        self._sounds: deque[SoundFeatures] = deque(maxlen=20)
+        # The phone sends sound features every 500 ms; keep more than MAX_READ_S of them.
+        self._sounds: deque[SoundFeatures] = deque(maxlen=(config.MAX_READ_S + 2) * 2)
         self._last_msg_ms: float | None = None
         self._ref_gravity: tuple[float, float, float] | None = None
         self._moved_flag = False
@@ -101,6 +102,18 @@ class ReadingStore:
         if self._clock() - latest.received_ms > max_age_ms:
             raise EmptyWindow("sound features too old")
         return latest
+
+    def loudest_sound(self, seconds: float) -> SoundFeatures:
+        """The loudest sound update received in the last `seconds`, by the Mac clock.
+
+        A read covers its whole window: a beep that ends before the last update still counts.
+        Falls back to the latest update (with a second of slack) when none arrived in the window.
+        """
+        cutoff = self._clock() - seconds * 1000
+        in_window = [f for f in self._sounds if f.received_ms >= cutoff]
+        if not in_window:
+            return self.latest_sound(max_age_ms=seconds * 1000 + 1000)
+        return max(in_window, key=lambda f: f.level_dbfs)
 
     def connected(self) -> bool:
         return self._last_msg_ms is not None and self._clock() - self._last_msg_ms <= config.DISCONNECTED_MS
